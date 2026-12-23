@@ -5,12 +5,16 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+if os.environ.get("VERCEL"):
+    DATA_DIR = Path(tempfile.gettempdir()) / "gatepass_data"
+else:
+    DATA_DIR = BASE_DIR / "data"
 DB_PATH = DATA_DIR / "gatepass_erp.db"
 
 

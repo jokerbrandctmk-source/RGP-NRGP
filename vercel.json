@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "buildCommand": "",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{static/**,db.py,pdf_export.py,xlsx_export.py,server.py}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index.py" }
+  ]
+}
