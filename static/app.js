@@ -1,0 +1,1708 @@
+/* GateFlow ERP — RGP/NRGP Gate Pass Frontend Controller */
+
+const state = {
+  activeTab: "dashboard",
+  settings: { currency_symbol: "₹", company_name: "GateFlow ERP" },
+  parties: [],
+  passFilters: {
+    pass_type: "ALL",
+    status: "ALL",
+    date_from: "",
+    date_to: "",
+    search: "",
+  },
+  reportView: "register",
+  reportFilters: {
+    pass_type: "ALL",
+    status: "ALL",
+    date_from: "",
+    date_to: "",
+    search: "",
+  },
+  formType: "RGP",
+  formItems: [],
+  currentViewPass: null,
+  confirmCallback: null,
+};
+
+const TAB_META = {
+  dashboard: ["Dashboard", "Real-time overview of returnable & non-returnable material movement"],
+  passes: ["Gate Pass Register", "Create, edit, track returns, print PDF challans, or delete entries"],
+  reports: ["Reports & Exports", "Filterable ERP analytics with multi-sheet Excel (.xlsx) & PDF export"],
+  parties: ["Parties & Vendors", "Manage vendors, job workers, service centers, and transporters"],
+  settings: ["Settings & Backup", "Organization profile, gate pass numbering, and database backup"],
+};
+
+// ---------------- Utilities ----------------
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text };
+  }
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function curSym() {
+  return state.settings.currency_symbol || "₹";
+}
+
+function fmtMoney(val) {
+  const n = Number(val || 0);
+  return `${curSym()}${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function fmtQty(val) {
+  const n = Number(val || 0);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+function statusBadge(status, overdueDays = 0) {
+  const map = {
+    Open: "badge-open",
+    "Partial Return": "badge-partial",
+    Overdue: "badge-overdue",
+    Returned: "badge-returned",
+    Dispatched: "badge-dispatched",
+    Cancelled: "badge-cancelled",
+  };
+  const cls = map[status] || "";
+  const label = status === "Overdue" && overdueDays > 0 ? `Overdue (${overdueDays}d)` : status;
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
+}
+
+function typeBadge(ptype) {
+  return `<span class="badge ${ptype === "RGP" ? "badge-type-rgp" : "badge-type-nrgp"}">${esc(ptype)}</span>`;
+}
+
+function showToast(msg, isError = false) {
+  const box = document.getElementById("toastContainer");
+  const el = document.createElement("div");
+  el.className = `toast ${isError ? "error" : ""}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function buildFilterQS(f, extra = {}) {
+  const p = new URLSearchParams();
+  Object.entries({ ...f, ...extra }).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") p.set(k, v);
+  });
+  return p.toString();
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ---------------- Navigation ----------------
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".nav-item").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tab);
+  });
+  document.querySelectorAll(".view").forEach((v) => {
+    v.classList.toggle("active", v.id === `view-${tab}`);
+  });
+  const [title, sub] = TAB_META[tab] || ["GateFlow ERP", ""];
+  document.getElementById("pageTitle").textContent = title;
+  document.getElementById("pageSubtitle").textContent = sub;
+
+  if (tab === "dashboard") loadDashboard();
+  if (tab === "passes") loadPassesRegister();
+  if (tab === "reports") loadReports();
+  if (tab === "parties") loadParties();
+  if (tab === "settings") loadSettingsForm();
+}
+
+// ---------------- Dashboard (Aviro Layout & Visuals, Same ERP Data) ----------------
+function buildSparklineSvg(values, isDeep = false, idSuffix = "1") {
+  const pts = (values && values.length >= 2) ? values : [2, 3, 2, 5, 4, 6];
+  const max = Math.max(...pts, 1);
+  const min = Math.min(...pts, 0);
+  const range = Math.max(1, max - min);
+  const w = 240;
+  const h = 44;
+  const coords = pts.map((v, i) => {
+    const x = (i / (pts.length - 1)) * w;
+    const y = h - 4 - ((v - min) / range) * (h - 12);
+    return [x, y];
+  });
+  let d = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i++) {
+    const prev = coords[i - 1];
+    const curr = coords[i];
+    const cx = ((prev[0] + curr[0]) / 2).toFixed(1);
+    d += ` C ${cx} ${prev[1].toFixed(1)}, ${cx} ${curr[1].toFixed(1)}, ${curr[0].toFixed(1)} ${curr[1].toFixed(1)}`;
+  }
+  const areaD = `${d} L ${w} ${h} L 0 ${h} Z`;
+  const palette = {
+    p: ["#2563eb", "rgba(37,99,235,0.22)"],
+    t: ["#7c3aed", "rgba(124,58,237,0.22)"],
+    r: ["#d97706", "rgba(217,119,6,0.24)"],
+    v: ["#16a34a", "rgba(22,163,74,0.22)"],
+  };
+  const [strokeColor, stopTop] = palette[idSuffix] || ["#2563eb", "rgba(37,99,235,0.22)"];
+  const gradId = `sparkGrad-${idSuffix}`;
+  const stopBot = "rgba(255,255,255,0.0)";
+  return `
+    <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${stopTop}"/>
+          <stop offset="100%" stop-color="${stopBot}"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaD}" fill="url(#${gradId})"/>
+      <path d="${d}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+}
+
+function fmtDateTile(dateStr) {
+  if (!dateStr) return { day: "--", mon: "DUE" };
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return { day: dateStr.slice(8, 10) || "--", mon: "DUE" };
+  const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  return { day: String(d.getDate()).padStart(2, "0"), mon: months[d.getMonth()] || "" };
+}
+
+function buildSingleHeroHtml(focus, mode) {
+  if (!focus) return "";
+  const isRgp = mode === "RGP";
+  const isOverdue = isRgp && focus.effective_status === "Overdue";
+  const isPartial = isRgp && focus.effective_status === "Partial Return";
+  const isReturned = isRgp && focus.effective_status === "Returned";
+  const isDispatched = !isRgp;
+
+  const centerNum = isOverdue
+    ? focus.overdue_days
+    : (isRgp ? fmtQty(focus.pending_qty || focus.total_qty) : fmtQty(focus.total_qty));
+  const centerLabel = isOverdue
+    ? "Days Overdue"
+    : (isRgp ? "Pending Units" : "Units Dispatched");
+
+  const topLabel = isRgp
+    ? (isOverdue ? "Priority Overdue RGP" : "Active Returnable Pass")
+    : "Latest Non-Returnable Pass";
+
+  const s1 = "done";
+  const s2 = isRgp ? (isPartial || isReturned ? "done" : (isOverdue ? "active" : "")) : "done";
+  const s3 = isRgp ? (isReturned ? "done" : (isPartial ? "active" : "")) : "done";
+  const s4 = isRgp ? (isReturned ? "done" : "") : "done";
+
+  const step2Label = isRgp ? (isOverdue ? "Overdue Check" : "In Transit") : "Packed";
+  const step3Label = isRgp ? "Partial Return" : "Security Exit";
+  const step4Label = isRgp ? "Closed" : "Dispatched";
+
+  return `
+    <article class="hero-card">
+      <div class="hero-top">
+        <span class="hero-label">${topLabel}</span>
+        <span class="hero-badge-right">${esc(focus.effective_status)}${focus.vehicle_no ? ` &bull; ${esc(focus.vehicle_no)}` : ""}</span>
+      </div>
+      <div class="hero-route">
+        <div class="hero-endpoint">
+          <small>Gate Pass No</small>
+          <b>${esc(focus.pass_no)}</b>
+          <span>${esc(focus.party_name)}</span>
+        </div>
+        <div class="hero-center">
+          <div class="hero-big-num">${centerNum}</div>
+          <div class="hero-big-label">${centerLabel}</div>
+        </div>
+        <div class="hero-endpoint right">
+          <small>Material Type</small>
+          <b>${esc(focus.pass_type)}</b>
+          <span>${esc(focus.purpose || focus.department || "Material Movement")}</span>
+        </div>
+      </div>
+      <div class="hero-meta-grid">
+        <div class="hero-meta-item"><small>Issue Date</small><span>${esc(focus.issue_date)}</span></div>
+        <div class="hero-meta-item"><small>${isRgp ? "Expected Return" : "Consume Person"}</small><span>${esc(isRgp ? (focus.expected_return_date || "N/A") : (focus.consume_person || "-"))}</span></div>
+        <div class="hero-meta-item"><small>Department</small><span>${esc(focus.department || "-")}</span></div>
+        <div class="hero-meta-item"><small>Vehicle No</small><span>${esc(focus.vehicle_no || "-")}</span></div>
+        <div class="hero-meta-item"><small>PO / Ref</small><span>${esc(focus.po_reference || "-")}</span></div>
+        <div class="hero-meta-item"><small>Pass Value</small><span>${fmtMoney(focus.total_value)}</span></div>
+      </div>
+      <div class="hero-bottom">
+        <div class="hero-stepper">
+          <div class="hstep ${s1}"><span class="hstep-dot"></span><span>Issued</span></div>
+          <div class="hstep ${s2}"><span class="hstep-dot"></span><span>${step2Label}</span></div>
+          <div class="hstep ${s3}"><span class="hstep-dot"></span><span>${step3Label}</span></div>
+          <div class="hstep ${s4}"><span class="hstep-dot"></span><span>${step4Label}</span></div>
+        </div>
+        <button class="btn btn-primary btn-caps" onclick="openViewModal(${focus.id})">View ${isDispatched ? "NRGP" : "Pass"} &rarr;</button>
+      </div>
+    </article>`;
+}
+
+let heroSlideIdx = 0;
+let heroSlideTimer = null;
+let heroSlidePaused = false;
+let heroSlideCount = 0;
+
+window.setHeroSlide = function (idx) {
+  if (heroSlideCount <= 1) return;
+  heroSlideIdx = ((idx % heroSlideCount) + heroSlideCount) % heroSlideCount;
+  const track = document.getElementById("heroTrack");
+  if (track) track.style.transform = `translateX(-${heroSlideIdx * 100}%)`;
+  document.querySelectorAll(".hero-tab-btn").forEach((b, i) => {
+    b.classList.toggle("active", i === heroSlideIdx);
+  });
+  const pf = document.getElementById("heroProgressFill");
+  if (pf) {
+    pf.classList.remove("running");
+    void pf.offsetWidth;
+    pf.classList.add("running");
+  }
+  restartHeroTimer();
+};
+
+window.stepHeroSlide = function (delta) {
+  window.setHeroSlide(heroSlideIdx + delta);
+};
+
+function restartHeroTimer() {
+  if (heroSlideTimer) {
+    clearInterval(heroSlideTimer);
+    heroSlideTimer = null;
+  }
+  if (heroSlideCount <= 1) return;
+  heroSlideTimer = setInterval(() => {
+    if (!heroSlidePaused && state.activeTab === "dashboard") {
+      heroSlideIdx = (heroSlideIdx + 1) % heroSlideCount;
+      const track = document.getElementById("heroTrack");
+      if (track) track.style.transform = `translateX(-${heroSlideIdx * 100}%)`;
+      document.querySelectorAll(".hero-tab-btn").forEach((b, i) => {
+        b.classList.toggle("active", i === heroSlideIdx);
+      });
+    }
+  }, 5500);
+}
+
+function renderHeroCard(data) {
+  const host = document.getElementById("dashboardHero");
+  if (!host) return;
+  const k = data.kpis;
+  const rgpFocus = (data.overdue_list && data.overdue_list[0])
+    || (data.pending_list && data.pending_list[0])
+    || (data.recent_passes || []).find((p) => p.pass_type === "RGP");
+  const nrgpFocus = data.latest_nrgp
+    || (data.recent_passes || []).find((p) => p.pass_type === "NRGP");
+
+  const slides = [];
+  if (rgpFocus) slides.push({ label: "RGP", html: buildSingleHeroHtml(rgpFocus, "RGP") });
+  if (nrgpFocus) slides.push({ label: "NRGP", html: buildSingleHeroHtml(nrgpFocus, "NRGP") });
+
+  if (!slides.length) {
+    heroSlideCount = 0;
+    if (heroSlideTimer) clearInterval(heroSlideTimer);
+    host.innerHTML = `
+      <article class="hero-card">
+        <div class="hero-top">
+          <span class="hero-label">RGP / NRGP Control Center</span>
+          <span class="hero-badge-right">All Clear</span>
+        </div>
+        <div class="hero-route">
+          <div class="hero-endpoint"><small>Total Passes</small><b>${k.total_passes}</b><span>${k.rgp_count} RGP &bull; ${k.nrgp_count} NRGP</span></div>
+          <div class="hero-center"><div class="hero-big-num">0</div><div class="hero-big-label">Pending Returns</div></div>
+          <div class="hero-endpoint right"><small>Total Value</small><b>${fmtMoney(k.total_outward_value)}</b><span>Outward material value</span></div>
+        </div>
+      </article>`;
+    return;
+  }
+
+  heroSlideCount = slides.length;
+  heroSlideIdx = heroSlideIdx % heroSlideCount;
+
+  const controlsHtml = slides.length > 1
+    ? `
+      <div class="hero-carousel-controls" role="tablist" aria-label="Switch Gate Pass Card">
+        ${slides.map((s, i) => `<button type="button" class="hero-tab-btn ${i === heroSlideIdx ? "active" : ""}" onclick="setHeroSlide(${i})">${s.label}</button>`).join("")}
+      </div>
+      <button type="button" class="hero-nav-arrow prev" onclick="stepHeroSlide(-1)" aria-label="Previous pass">&#8249;</button>
+      <button type="button" class="hero-nav-arrow next" onclick="stepHeroSlide(1)" aria-label="Next pass">&#8250;</button>
+      <div class="hero-progress-bar"><div class="hero-progress-fill running" id="heroProgressFill"></div></div>
+    `
+    : "";
+
+  host.innerHTML = `
+    <div class="hero-carousel" id="heroCarousel">
+      ${controlsHtml}
+      <div class="hero-track" id="heroTrack" style="transform:translateX(-${heroSlideIdx * 100}%)">
+        ${slides.map((s) => `<div class="hero-slide">${s.html}</div>`).join("")}
+      </div>
+    </div>`;
+
+  const carouselEl = document.getElementById("heroCarousel");
+  if (carouselEl) {
+    carouselEl.addEventListener("mouseenter", () => { heroSlidePaused = true; });
+    carouselEl.addEventListener("mouseleave", () => { heroSlidePaused = false; });
+  }
+  restartHeroTimer();
+}
+
+async function loadDashboard() {
+  try {
+    const data = await api("/api/dashboard");
+    const k = data.kpis;
+    document.getElementById("navPendingBadge").textContent = k.pending_rgp_count;
+    const bellBadge = document.getElementById("sideBellBadge");
+    if (bellBadge) bellBadge.textContent = k.pending_rgp_count;
+
+    renderHeroCard(data);
+
+    const trend = data.monthly_trend || [];
+    const rgpSeries = trend.map((m) => Number(m.rgp || 0));
+    const nrgpSeries = trend.map((m) => Number(m.nrgp || 0));
+    const totalSeries = trend.map((m) => Number(m.rgp || 0) + Number(m.nrgp || 0));
+    const valSeries = trend.map((m) => Number(m.value || 0));
+
+    document.getElementById("dashboardKpis").innerHTML = `
+      <div class="kpi-card kpi-deep">
+        <div class="kpi-head">
+          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+          <span class="kpi-label">Pending RGP Value</span>
+        </div>
+        <div class="kpi-value">${fmtMoney(k.pending_value)}</div>
+        <div class="kpi-spark">${buildSparklineSvg(valSeries, true, "p")}</div>
+        <div class="kpi-foot">
+          <span>Outside premises</span>
+          <button class="kpi-link" data-goto="passes" data-filter-status="PENDING_RGP" onclick="state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';switchTab('passes');">View all</button>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+          <span class="kpi-label">Total Gate Passes</span>
+        </div>
+        <div class="kpi-value">${k.total_passes}</div>
+        <div class="kpi-spark">${buildSparklineSvg(totalSeries, false, "t")}</div>
+        <div class="kpi-foot">
+          <span class="delta-pill delta-info">${k.this_month_count} this month</span>
+          <span>${k.rgp_count} RGP &bull; ${k.nrgp_count} NRGP</span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          <span class="kpi-label">Pending RGP Returns</span>
+        </div>
+        <div class="kpi-value">${k.pending_rgp_count}</div>
+        <div class="kpi-spark">${buildSparklineSvg(rgpSeries, false, "r")}</div>
+        <div class="kpi-foot">
+          ${k.overdue_rgp_count > 0
+            ? `<span class="delta-pill delta-bad">&darr; ${k.overdue_rgp_count} Overdue</span>`
+            : `<span class="delta-pill delta-good">On schedule</span>`}
+          <span>${k.returned_rgp_count} closed</span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
+          <span class="kpi-label">Outward Material Value</span>
+        </div>
+        <div class="kpi-value">${fmtMoney(k.total_outward_value)}</div>
+        <div class="kpi-spark">${buildSparklineSvg(nrgpSeries, false, "v")}</div>
+        <div class="kpi-foot">
+          <span class="delta-pill delta-good">${k.party_count} parties</span>
+          <span>Cumulative total</span>
+        </div>
+      </div>
+    `;
+
+    renderMonthlyChart(trend);
+    renderStatusBreakdown(data.status_counts || {}, k.total_passes);
+    renderPendingDashboardTable(data.pending_list || []);
+    renderRecentDashboardTable(data.recent_passes || []);
+    renderAuditLogs(data.audit_logs || []);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function buildHeartbeatPath(values, baseY, amp, w, maxVal) {
+  const n = Math.max(2, values.length);
+  const segW = w / n;
+  let d = `M 0 ${baseY}`;
+  for (let i = 0; i < n; i++) {
+    const val = Number(values[i] || 0);
+    const ratio = val > 0 ? Math.max(0.28, val / Math.max(1, maxVal)) : 0.08;
+    const peak = amp * ratio;
+    const sx = i * segW;
+    // Classic ECG heartbeat wave (P -> Q -> R spike -> S dip -> T wave -> baseline)
+    const x1 = (sx + segW * 0.18).toFixed(1);
+    const x2 = (sx + segW * 0.28).toFixed(1);
+    const x3 = (sx + segW * 0.38).toFixed(1);
+    const x4 = (sx + segW * 0.46).toFixed(1);
+    const x5 = (sx + segW * 0.55).toFixed(1);
+    const x6 = (sx + segW * 0.68).toFixed(1);
+    const x7 = (sx + segW * 0.78).toFixed(1);
+    const xEnd = (sx + segW).toFixed(1);
+    const pY = (baseY - peak * 0.18).toFixed(1);
+    const qY = (baseY + peak * 0.16).toFixed(1);
+    const rY = (baseY - peak).toFixed(1);
+    const sY = (baseY + peak * 0.34).toFixed(1);
+    const tY = (baseY - peak * 0.26).toFixed(1);
+    d += ` L ${x1} ${baseY} L ${x2} ${pY} L ${x3} ${baseY} L ${x4} ${qY} L ${x5} ${rY} L ${x6} ${sY} L ${x7} ${tY} L ${xEnd} ${baseY}`;
+  }
+  return d;
+}
+
+function renderMonthlyChart(months) {
+  const wrap = document.getElementById("monthlyChartWrap");
+  if (!months.length) {
+    wrap.innerHTML = `<div class="empty-state">No monthly data yet.</div>`;
+    return;
+  }
+  const maxVal = Math.max(1, ...months.map((m) => Math.max(Number(m.rgp || 0), Number(m.nrgp || 0))));
+  const w = 720;
+  const rgpValues = months.map((m) => Number(m.rgp || 0));
+  const nrgpValues = months.map((m) => Number(m.nrgp || 0));
+
+  const rgpPath = buildHeartbeatPath(rgpValues, 92, 66, w, maxVal);
+  const nrgpPath = buildHeartbeatPath(nrgpValues, 158, 48, w, maxVal);
+
+  const monthLabels = months
+    .map((m) => {
+      const shortLbl = String(m.label || "").split(" ")[0] || m.label;
+      return `
+        <div class="ecg-month-chip" title="${esc(m.label)} — RGP: ${m.rgp}, NRGP: ${m.nrgp}">
+          <span>${esc(shortLbl)}</span>
+          <span class="ecg-val-sub">
+            <span style="color:#16a34a">${m.rgp}</span> / <span style="color:#dc2626">${m.nrgp}</span>
+          </span>
+        </div>`;
+    })
+    .join("");
+
+  wrap.innerHTML = `
+    <div class="ecg-wrap">
+      <div class="ecg-scanner"></div>
+      <svg class="ecg-svg" viewBox="0 0 ${w} 200" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="ecgAreaG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(22,163,74,0.18)"/>
+            <stop offset="100%" stop-color="rgba(22,163,74,0)"/>
+          </linearGradient>
+          <linearGradient id="ecgAreaR" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(220,38,38,0.14)"/>
+            <stop offset="100%" stop-color="rgba(220,38,38,0)"/>
+          </linearGradient>
+        </defs>
+        <path d="${rgpPath} L ${w} 118 L 0 118 Z" fill="url(#ecgAreaG)"/>
+        <path d="${rgpPath}" class="ecg-line-green"/>
+        <path d="${nrgpPath} L ${w} 184 L 0 184 Z" fill="url(#ecgAreaR)"/>
+        <path d="${nrgpPath}" class="ecg-line-red"/>
+      </svg>
+    </div>
+    <div class="ecg-months">${monthLabels}</div>
+  `;
+}
+
+function renderStatusBreakdown(counts, total) {
+  const el = document.getElementById("statusBreakdown");
+  const order = [
+    ["Overdue", "#dc2626"],
+    ["Open", "#d97706"],
+    ["Partial Return", "#0284c7"],
+    ["Returned", "#16a34a"],
+    ["Dispatched", "#4f46e5"],
+    ["Cancelled", "#64748b"],
+  ];
+  const denom = Math.max(1, total);
+  el.innerHTML = order
+    .map(([label, color]) => {
+      const cnt = counts[label] || 0;
+      const pct = Math.round((cnt / denom) * 100);
+      return `
+        <div class="sbar-row">
+          <div class="sbar-top">
+            <span>${label}</span>
+            <span class="mono">${cnt} (${pct}%)</span>
+          </div>
+          <div class="sbar-track">
+            <div class="sbar-fill" style="width:${pct}%;background:${color}"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderPendingDashboardTable(rows) {
+  const el = document.getElementById("pendingReturnsTable");
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty-state">All RGP gate passes have been returned.</div>`;
+    return;
+  }
+  el.innerHTML = rows
+    .slice(0, 5)
+    .map((r) => {
+      const dt = fmtDateTile(r.expected_return_date);
+      const pill = r.effective_status === "Overdue"
+        ? `<span class="badge badge-overdue">&bull; ${r.overdue_days}d overdue</span>`
+        : `<span class="badge badge-dispatched">&bull; ${fmtQty(r.pending_qty)} pend</span>`;
+      const subDetail = r.purpose || r.department;
+      return `
+        <div class="aviro-row" onclick="openReturnModal(${r.id})" title="Click to record inward return">
+          <div class="date-tile"><b>${esc(dt.day)}</b><span>${esc(dt.mon)}</span></div>
+          <div class="row-body">
+            <div class="row-title">${esc(r.party_name)}</div>
+            <div class="row-sub">${esc(r.pass_no)}${subDetail ? ` &bull; ${esc(subDetail)}` : ""}</div>
+          </div>
+          <div class="row-right">${pill}</div>
+        </div>`;
+    })
+    .join("");
+}
+
+function renderRecentDashboardTable(rows) {
+  const el = document.getElementById("recentPassesTable");
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty-state">No gate passes created yet.</div>`;
+    return;
+  }
+  el.innerHTML = rows
+    .slice(0, 5)
+    .map(
+      (r) => `
+        <div class="aviro-row" onclick="openViewModal(${r.id})" title="Click to view challan details">
+          <div class="ico-circle ${r.pass_type === "RGP" ? "rgp" : "nrgp"}">${esc(r.pass_type)}</div>
+          <div class="row-body">
+            <div class="row-title">${esc(r.party_name)}</div>
+            <div class="row-sub">${esc(r.pass_no)} &bull; ${esc(r.issue_date)}</div>
+          </div>
+          <div class="row-right">
+            <div class="row-val">${fmtMoney(r.total_value)}</div>
+            ${statusBadge(r.effective_status, r.overdue_days)}
+          </div>
+        </div>`
+    )
+    .join("");
+}
+
+function renderAuditLogs(logs) {
+  const el = document.getElementById("auditLogList");
+  if (!logs.length) {
+    el.innerHTML = `<div class="empty-state">No audit logs recorded.</div>`;
+    return;
+  }
+  el.innerHTML = logs
+    .map(
+      (l) => `
+      <div class="audit-row">
+        <div><span class="badge">${esc(l.action)}</span> &nbsp;${esc(l.details)}</div>
+        <div class="cell-sub mono">${esc(l.created_at)}</div>
+      </div>`
+    )
+    .join("");
+}
+
+// ---------------- Gate Passes Register ----------------
+async function loadPassesRegister() {
+  try {
+    const qs = buildFilterQS(state.passFilters);
+    const data = await api(`/api/passes?${qs}`);
+    const rows = data.passes || [];
+    document.getElementById("registerCountLabel").textContent = `Showing ${rows.length} gate pass record(s)`;
+
+    const wrap = document.getElementById("passesRegisterTable");
+    if (!rows.length) {
+      wrap.innerHTML = `<div class="empty-state">No gate passes match the selected filters.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="erp-table">
+        <thead>
+          <tr>
+            <th>Pass No</th>
+            <th>Type</th>
+            <th>Issue Date</th>
+            <th>Exp. Return</th>
+            <th>Party / Vendor</th>
+            <th>Dept / Vehicle</th>
+            <th class="num">Qty (Pend)</th>
+            <th class="num">Value</th>
+            <th>Status</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map((r) => {
+              const canReturn = r.pass_type === "RGP" && r.effective_status !== "Returned" && r.effective_status !== "Cancelled";
+              return `
+              <tr>
+                <td class="mono">
+                  <a href="#" onclick="openViewModal(${r.id});return false;" style="color:inherit;font-weight:650;text-decoration:none;">${esc(r.pass_no)}</a>
+                  <div class="cell-sub">${esc(r.po_reference || "")}</div>
+                </td>
+                <td>${typeBadge(r.pass_type)}</td>
+                <td class="mono">${esc(r.issue_date)}</td>
+                <td class="mono">${esc(r.expected_return_date || "-")}</td>
+                <td>
+                  <div class="cell-main">${esc(r.party_name)}</div>
+                  <div class="cell-sub">${esc(r.purpose || "-")}</div>
+                </td>
+                <td>
+                  <div>${esc(r.department || "-")}</div>
+                  <div class="cell-sub mono">${esc(r.vehicle_no || "")}</div>
+                </td>
+                <td class="num">
+                  ${fmtQty(r.total_qty)}
+                  ${r.pass_type === "RGP" ? `<div class="cell-sub">Pend: ${fmtQty(r.pending_qty)}</div>` : ""}
+                </td>
+                <td class="num">${fmtMoney(r.total_value)}</td>
+                <td>${statusBadge(r.effective_status, r.overdue_days)}</td>
+                <td class="num">
+                  <div class="row-actions">
+                    <button class="act-btn" onclick="openViewModal(${r.id})">View</button>
+                    ${canReturn ? `<button class="act-btn" onclick="openReturnModal(${r.id})">Return</button>` : ""}
+                    <button class="act-btn" onclick="openEditPassModal(${r.id})">Edit</button>
+                    <button class="act-btn" onclick="downloadChallanPdf(${r.id})">PDF</button>
+                    <button class="act-btn danger" onclick="confirmDeletePass(${r.id}, '${esc(r.pass_no).replace(/'/g, "\\'")}')">Delete</button>
+                  </div>
+                </td>
+              </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- Create / Edit Gate Pass ----------------
+async function refreshPartiesCache() {
+  const res = await api("/api/parties");
+  state.parties = res.parties || [];
+  const dl = document.getElementById("partnerOptionsList");
+  if (dl) {
+    dl.innerHTML = state.parties
+      .map((p) => `<option value="${esc(p.name)}">${esc(p.party_type || "Partner")}</option>`)
+      .join("");
+  }
+}
+
+function setFormType(ptype, fetchNumber = true) {
+  state.formType = ptype;
+  document.querySelectorAll("#formTypeSegments .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.ftype === ptype);
+  });
+  document.getElementById("expReturnField").style.display = ptype === "RGP" ? "flex" : "none";
+  const expInp = document.getElementById("fExpReturnDate");
+  if (expInp) expInp.required = ptype === "RGP";
+  if (fetchNumber && !document.getElementById("passFormId").value) {
+    api(`/api/passes/next-number?type=${ptype}`).then((res) => {
+      document.getElementById("fPassNo").value = res.pass_no;
+    });
+  }
+}
+
+function renderItemEditorRows() {
+  const tbody = document.getElementById("itemRowsBody");
+  tbody.innerHTML = state.formItems
+    .map(
+      (it, idx) => `
+      <tr>
+        <td><input type="text" value="${esc(it.item_code)}" oninput="updateFormItem(${idx}, 'item_code', this.value)" placeholder="Code" /></td>
+        <td><input type="text" value="${esc(it.item_name)}" oninput="updateFormItem(${idx}, 'item_name', this.value)" placeholder="Item name *" required /></td>
+        <td><input type="text" value="${esc(it.hsn_sac)}" oninput="updateFormItem(${idx}, 'hsn_sac', this.value)" placeholder="HSN" /></td>
+        <td><input type="text" value="${esc(it.unit)}" oninput="updateFormItem(${idx}, 'unit', this.value)" placeholder="PCS" /></td>
+        <td><input type="number" step="any" min="0.01" value="${it.qty}" oninput="updateFormItem(${idx}, 'qty', this.value)" required /></td>
+        <td><input type="number" step="any" min="0" value="${it.rate}" oninput="updateFormItem(${idx}, 'rate', this.value)" /></td>
+        <td class="num mono" id="rowAmt-${idx}">${fmtMoney((Number(it.qty) || 0) * (Number(it.rate) || 0))}</td>
+        <td><input type="text" value="${esc(it.remarks)}" oninput="updateFormItem(${idx}, 'remarks', this.value)" placeholder="Note" /></td>
+        <td class="num"><button type="button" class="icon-btn" onclick="removeFormItem(${idx})" title="Remove">&times;</button></td>
+      </tr>`
+    )
+    .join("");
+  recalcFormTotals();
+}
+
+window.updateFormItem = function (idx, field, val) {
+  state.formItems[idx][field] = field === "qty" || field === "rate" ? Number(val || 0) : val;
+  if (field === "qty" || field === "rate") {
+    const amtEl = document.getElementById(`rowAmt-${idx}`);
+    if (amtEl) {
+      amtEl.textContent = fmtMoney((Number(state.formItems[idx].qty) || 0) * (Number(state.formItems[idx].rate) || 0));
+    }
+    recalcFormTotals();
+  }
+};
+
+window.removeFormItem = function (idx) {
+  if (state.formItems.length <= 1) {
+    showToast("At least one item row is required", true);
+    return;
+  }
+  state.formItems.splice(idx, 1);
+  renderItemEditorRows();
+};
+
+function recalcFormTotals() {
+  const totalQty = state.formItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  const grandTotal = state.formItems.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
+  document.getElementById("formTotalSummary").textContent = `${state.formItems.length} Item(s) • Total Qty: ${fmtQty(totalQty)}`;
+  document.getElementById("formGrandTotal").textContent = fmtMoney(grandTotal);
+}
+
+const DEPT_OPTIONS = [
+  "Design",
+  "Accountant and Admin Maintenance",
+  "Production",
+  "Store",
+  "Assembly",
+];
+
+function syncDepartmentOtherVisibility(focusOther = false) {
+  const sel = document.getElementById("fDepartment");
+  const wrap = document.getElementById("fDepartmentOtherWrap");
+  const otherInp = document.getElementById("fDepartmentOther");
+  if (!sel || !wrap || !otherInp) return;
+  const isOther = sel.value === "Other";
+  wrap.style.display = isOther ? "block" : "none";
+  otherInp.required = isOther;
+  if (isOther && focusOther) {
+    otherInp.focus();
+  }
+}
+
+function setDepartmentValue(rawDept) {
+  const sel = document.getElementById("fDepartment");
+  const otherInp = document.getElementById("fDepartmentOther");
+  if (!sel || !otherInp) return;
+  const val = String(rawDept || "").trim();
+  const matched = DEPT_OPTIONS.find((opt) => opt.toLowerCase() === val.toLowerCase());
+  if (!val) {
+    sel.value = "Design";
+    otherInp.value = "";
+  } else if (matched) {
+    sel.value = matched;
+    otherInp.value = "";
+  } else {
+    sel.value = "Other";
+    otherInp.value = val;
+  }
+  syncDepartmentOtherVisibility(false);
+}
+
+function getDepartmentValue() {
+  const sel = document.getElementById("fDepartment");
+  const otherInp = document.getElementById("fDepartmentOther");
+  if (!sel) return "";
+  if (sel.value === "Other") {
+    return (otherInp?.value || "").trim() || "Other";
+  }
+  return sel.value;
+}
+
+async function openNewPassModal() {
+  await refreshPartiesCache();
+  document.getElementById("passForm").reset();
+  document.getElementById("passFormId").value = "";
+  document.getElementById("passModalTitle").textContent = "Create New Gate Pass";
+  document.getElementById("savePassSubmitBtn").textContent = "Save Gate Pass";
+  document.getElementById("editStatusWrap").style.display = "none";
+  document.getElementById("savePartyCheckWrap").style.display = "inline-flex";
+  document.getElementById("fIssueDate").value = todayStr();
+  setDepartmentValue("Design");
+
+  const due = new Date();
+  due.setDate(due.getDate() + 15);
+  document.getElementById("fExpReturnDate").value = due.toISOString().slice(0, 10);
+
+  state.formItems = [{ item_code: "", item_name: "", hsn_sac: "", unit: "PCS", qty: 1, rate: 0, remarks: "" }];
+  renderItemEditorRows();
+  setFormType("RGP", true);
+  openModal("passModal");
+}
+
+window.openEditPassModal = async function (id) {
+  try {
+    await refreshPartiesCache();
+    const gp = await api(`/api/passes/${id}`);
+    document.getElementById("passFormId").value = gp.id;
+    document.getElementById("passModalTitle").textContent = `Edit Gate Pass — ${gp.pass_no}`;
+    document.getElementById("savePassSubmitBtn").textContent = "Update Gate Pass";
+    document.getElementById("editStatusWrap").style.display = "flex";
+    document.getElementById("passFormStatus").value = gp.status === "Cancelled" ? "Cancelled" : "Active";
+    document.getElementById("savePartyCheckWrap").style.display = "none";
+
+    setFormType(gp.pass_type, false);
+    document.getElementById("fPassNo").value = gp.pass_no;
+    document.getElementById("fIssueDate").value = gp.issue_date;
+    document.getElementById("fExpReturnDate").value = gp.expected_return_date || "";
+    setDepartmentValue(gp.department || "");
+    document.getElementById("fConsumePerson").value = gp.consume_person || "";
+    document.getElementById("fPartyId").value = gp.party_id || "";
+    document.getElementById("fPartyName").value = gp.party_name || "";
+    document.getElementById("fPartyAddress").value = gp.party_address || "";
+    document.getElementById("fPartyGstin").value = gp.party_gstin || "";
+    document.getElementById("fPartyEmail").value = gp.party_email || "";
+    document.getElementById("fPartyKindAttend").value = gp.party_kind_attend || "";
+    document.getElementById("fPartyPhone").value = gp.party_phone || "";
+    document.getElementById("fPartyStateName").value = gp.party_state_name || "";
+    document.getElementById("fPartyStateCode").value = gp.party_state_code || "";
+    document.getElementById("fPurpose").value = gp.purpose || "";
+    document.getElementById("fPoRef").value = gp.po_reference || "";
+    document.getElementById("fVehicleNo").value = gp.vehicle_no || "";
+    document.getElementById("fEwayNo").value = gp.eway_bill_no || "";
+    document.getElementById("fDriverName").value = gp.driver_name || "";
+    document.getElementById("fDriverPhone").value = gp.driver_phone || "";
+
+    state.formItems = (gp.items || []).map((i) => ({
+      id: i.id,
+      item_code: i.item_code || "",
+      item_name: i.item_name || "",
+      hsn_sac: i.hsn_sac || "",
+      unit: i.unit || "PCS",
+      qty: Number(i.qty || 1),
+      rate: Number(i.rate || 0),
+      returned_qty: Number(i.returned_qty || 0),
+      remarks: i.remarks || "",
+    }));
+    renderItemEditorRows();
+    closeModal("viewModal");
+    openModal("passModal");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function submitPassForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("passFormId").value;
+  const cleanItems = state.formItems.filter((i) => String(i.item_name || "").trim() !== "");
+  if (!cleanItems.length) {
+    showToast("Please enter at least one item description", true);
+    return;
+  }
+
+  const payload = {
+    pass_type: state.formType,
+    pass_no: document.getElementById("fPassNo").value.trim(),
+    issue_date: document.getElementById("fIssueDate").value,
+    expected_return_date: state.formType === "RGP" ? document.getElementById("fExpReturnDate").value : "",
+    department: getDepartmentValue(),
+    consume_person: document.getElementById("fConsumePerson").value.trim(),
+    party_id: document.getElementById("fPartyId").value || null,
+    party_name: document.getElementById("fPartyName").value.trim(),
+    party_address: document.getElementById("fPartyAddress").value.trim(),
+    party_gstin: document.getElementById("fPartyGstin").value.trim(),
+    party_email: document.getElementById("fPartyEmail").value.trim(),
+    party_kind_attend: document.getElementById("fPartyKindAttend").value.trim(),
+    party_phone: document.getElementById("fPartyPhone").value.trim(),
+    party_state_name: document.getElementById("fPartyStateName").value.trim(),
+    party_state_code: document.getElementById("fPartyStateCode").value.trim(),
+    save_party: !id && document.getElementById("fSaveParty").checked,
+    purpose: document.getElementById("fPurpose").value.trim(),
+    po_reference: document.getElementById("fPoRef").value.trim(),
+    vehicle_no: document.getElementById("fVehicleNo").value.trim(),
+    eway_bill_no: document.getElementById("fEwayNo").value.trim(),
+    driver_name: document.getElementById("fDriverName").value.trim(),
+    driver_phone: document.getElementById("fDriverPhone").value.trim(),
+    prepared_by: "",
+    approved_by: "",
+    security_out_by: "",
+    notes: "",
+    status: id && document.getElementById("passFormStatus").value === "Cancelled" ? "Cancelled" : "Active",
+    items: cleanItems,
+  };
+
+  try {
+    if (id) {
+      await api(`/api/passes/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      showToast("Gate pass updated successfully");
+    } else {
+      await api("/api/passes", { method: "POST", body: JSON.stringify(payload) });
+      showToast("Gate pass created successfully");
+    }
+    closeModal("passModal");
+    refreshActiveView();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- Return Recording ----------------
+window.openReturnModal = async function (id) {
+  try {
+    const gp = await api(`/api/passes/${id}`);
+    document.getElementById("returnPassId").value = gp.id;
+    document.getElementById("returnModalTitle").textContent = `Record Inward Return — ${gp.pass_no}`;
+    document.getElementById("returnModalSub").textContent = `${gp.party_name} • Issued ${gp.issue_date}`;
+    document.getElementById("rDate").value = todayStr();
+    document.getElementById("rChallanNo").value = "";
+    document.getElementById("rReceivedBy").value = "Store Keeper";
+    document.getElementById("rRemarks").value = "";
+
+    const tbody = document.getElementById("returnItemsBody");
+    tbody.innerHTML = (gp.items || [])
+      .map((it) => {
+        const pend = Math.max(0, Number(it.qty) - Number(it.returned_qty));
+        return `
+        <tr>
+          <td>
+            <div class="cell-main">${esc(it.item_name)}</div>
+            <div class="cell-sub">${esc(it.item_code || "")} &bull; ${esc(it.unit)}</div>
+          </td>
+          <td class="num">${fmtQty(it.qty)}</td>
+          <td class="num">${fmtQty(it.returned_qty)}</td>
+          <td class="num"><strong>${fmtQty(pend)}</strong></td>
+          <td>
+            <input type="number" step="any" min="0" max="${pend}" class="ret-qty-input"
+              data-item-id="${it.id}" data-pending="${pend}" value="${pend > 0 ? pend : 0}" ${pend <= 0 ? "disabled" : ""} />
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    closeModal("viewModal");
+    openModal("returnModal");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+async function submitReturnForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("returnPassId").value;
+  const items = Array.from(document.querySelectorAll(".ret-qty-input"))
+    .map((inp) => ({
+      item_id: Number(inp.dataset.itemId),
+      return_qty: Number(inp.value || 0),
+    }))
+    .filter((x) => x.return_qty > 0);
+
+  if (!items.length) {
+    showToast("Enter at least one return quantity", true);
+    return;
+  }
+
+  try {
+    await api(`/api/passes/${id}/return`, {
+      method: "POST",
+      body: JSON.stringify({
+        return_date: document.getElementById("rDate").value,
+        return_challan_no: document.getElementById("rChallanNo").value.trim(),
+        received_by: document.getElementById("rReceivedBy").value.trim(),
+        remarks: document.getElementById("rRemarks").value.trim(),
+        items,
+      }),
+    });
+    showToast("Inward return recorded");
+    closeModal("returnModal");
+    refreshActiveView();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- View Challan Modal ----------------
+window.openViewModal = async function (id) {
+  try {
+    const gp = await api(`/api/passes/${id}`);
+    state.currentViewPass = gp;
+    document.getElementById("viewModalTitle").textContent = `${gp.pass_no} — ${gp.pass_type === "RGP" ? "Returnable Gate Pass" : "Non-Returnable Gate Pass"}`;
+    document.getElementById("viewModalSub").textContent = `Issued on ${gp.issue_date} • ${gp.party_name}`;
+
+    const canReturn = gp.pass_type === "RGP" && gp.effective_status !== "Returned" && gp.effective_status !== "Cancelled";
+    const retBtn = document.getElementById("viewReturnBtn");
+    retBtn.style.display = canReturn ? "inline-flex" : "none";
+    retBtn.onclick = () => openReturnModal(gp.id);
+    document.getElementById("viewEditBtn").onclick = () => openEditPassModal(gp.id);
+    document.getElementById("viewPdfBtn").onclick = () => downloadChallanPdf(gp.id);
+
+    const logsHtml = (gp.return_logs || []).length
+      ? `
+      <div class="section-divider">Inward Return History</div>
+      <div class="table-wrap">
+        <table class="erp-table">
+          <thead><tr><th>Date</th><th>Item</th><th class="num">Qty Returned</th><th>Challan</th><th>Received By</th><th>Remarks</th></tr></thead>
+          <tbody>
+            ${gp.return_logs
+              .map(
+                (l) => `<tr>
+                <td class="mono">${esc(l.return_date)}</td>
+                <td>${esc(l.item_name)}</td>
+                <td class="num">${fmtQty(l.returned_qty)} ${esc(l.unit)}</td>
+                <td class="mono">${esc(l.return_challan_no || "-")}</td>
+                <td>${esc(l.received_by || "-")}</td>
+                <td>${esc(l.remarks || "-")}</td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>`
+      : "";
+
+    document.getElementById("viewModalBody").innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div>${typeBadge(gp.pass_type)} &nbsp; ${statusBadge(gp.effective_status, gp.overdue_days)}</div>
+        <div class="mono" style="font-weight:700;font-size:15px;">Total Value: ${fmtMoney(gp.total_value)}</div>
+      </div>
+
+      <div class="challan-grid">
+        <div class="challan-box">
+          <h4>Partner Details</h4>
+          <div class="kv-line"><span>Partner Name</span><strong>${esc(gp.party_name)}</strong></div>
+          <div class="kv-line"><span>Address</span><span style="text-align:right">${esc(gp.party_address || "-")}</span></div>
+          <div class="kv-line"><span>GST No.</span><span class="mono">${esc(gp.party_gstin || "-")}</span></div>
+          <div class="kv-line"><span>E-mail</span><span>${esc(gp.party_email || "-")}</span></div>
+          <div class="kv-line"><span>Kind Attend</span><span>${esc(gp.party_kind_attend || "-")}</span></div>
+          <div class="kv-line"><span>Contact No.</span><span class="mono">${esc(gp.party_phone || "-")}</span></div>
+          <div class="kv-line"><span>State</span><span>${esc(gp.party_state_name || "-")}${gp.party_state_code ? ` (${esc(gp.party_state_code)})` : ""}</span></div>
+        </div>
+        <div class="challan-box">
+          <h4>Dispatch &amp; Transport</h4>
+          <div class="kv-line"><span>Department</span><span>${esc(gp.department || "-")}</span></div>
+          <div class="kv-line"><span>Consume Person</span><span>${esc(gp.consume_person || "-")}</span></div>
+          <div class="kv-line"><span>Purpose</span><span>${esc(gp.purpose || "-")}</span></div>
+          <div class="kv-line"><span>Ref No. (PO/Challan)</span><span class="mono">${esc(gp.po_reference || "-")}</span></div>
+          <div class="kv-line"><span>Vehicle No</span><span class="mono">${esc(gp.vehicle_no || "-")}</span></div>
+          <div class="kv-line"><span>E-Way No</span><span class="mono">${esc(gp.eway_bill_no || "-")}</span></div>
+          <div class="kv-line"><span>Driver</span><span>${esc(gp.driver_name || "-")}${gp.driver_phone ? ` (${esc(gp.driver_phone)})` : ""}</span></div>
+          ${gp.pass_type === "RGP" ? `<div class="kv-line"><span>Exp. Return</span><strong class="mono">${esc(gp.expected_return_date || "-")}</strong></div>` : ""}
+        </div>
+      </div>
+
+      <div class="table-wrap" style="border:1px solid var(--border);border-radius:7px;">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Code</th>
+              <th>Item Description</th>
+              <th>Unit</th>
+              <th class="num">Qty</th>
+              <th class="num">Rate</th>
+              <th class="num">Amount</th>
+              ${gp.pass_type === "RGP" ? `<th class="num">Returned</th><th class="num">Pending</th>` : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${(gp.items || [])
+              .map((it, idx) => {
+                const pend = Math.max(0, Number(it.qty) - Number(it.returned_qty));
+                return `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td class="mono">${esc(it.item_code || "-")}</td>
+                  <td><div class="cell-main">${esc(it.item_name)}</div><div class="cell-sub">${esc(it.remarks || "")}</div></td>
+                  <td>${esc(it.unit)}</td>
+                  <td class="num">${fmtQty(it.qty)}</td>
+                  <td class="num">${fmtMoney(it.rate)}</td>
+                  <td class="num"><strong>${fmtMoney(it.amount)}</strong></td>
+                  ${gp.pass_type === "RGP" ? `<td class="num">${fmtQty(it.returned_qty)}</td><td class="num"><strong>${fmtQty(pend)}</strong></td>` : ""}
+                </tr>`;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+
+      ${gp.notes ? `<p class="muted-text" style="margin-top:10px;"><strong>Remarks:</strong> ${esc(gp.notes)}</p>` : ""}
+      ${logsHtml}
+    `;
+    openModal("viewModal");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+window.downloadChallanPdf = function (id) {
+  window.location.href = `/api/passes/${id}/pdf`;
+};
+
+window.confirmDeletePass = function (id, passNo) {
+  document.getElementById("confirmTitle").textContent = "Delete Gate Pass";
+  document.getElementById("confirmMessage").textContent = `Are you sure you want to permanently delete ${passNo} along with its line items and return history?`;
+  state.confirmCallback = async () => {
+    await api(`/api/passes/${id}`, { method: "DELETE" });
+    showToast(`Deleted ${passNo}`);
+    closeModal("confirmModal");
+    refreshActiveView();
+  };
+  openModal("confirmModal");
+};
+
+// ---------------- Reports ----------------
+async function loadReports() {
+  try {
+    const qs = buildFilterQS(state.reportFilters, { view: state.reportView });
+    const data = await api(`/api/reports?${qs}`);
+    const s = data.summary || {};
+
+    document.getElementById("reportSummaryKpis").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Filtered Gate Passes</div><div class="kpi-value">${s.total_passes || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Line Items</div><div class="kpi-value">${s.total_items || 0}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Material Value</div><div class="kpi-value">${fmtMoney(s.total_value || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pending RGP Value</div><div class="kpi-value">${fmtMoney(s.pending_value || 0)}</div></div>
+    `;
+
+    const titles = {
+      register: "Gate Pass Register Preview",
+      items: "Item-Wise Movement Preview",
+      parties: "Party-Wise Summary Preview",
+    };
+    document.getElementById("reportTableTitle").textContent = titles[state.reportView];
+
+    const wrap = document.getElementById("reportTableWrap");
+    if (state.reportView === "items") {
+      const items = data.items || [];
+      wrap.innerHTML = items.length
+        ? `<table class="erp-table">
+            <thead><tr><th>Pass No</th><th>Type</th><th>Date</th><th>Party</th><th>Item</th><th>Unit</th><th class="num">Qty</th><th class="num">Ret.</th><th class="num">Pend.</th><th class="num">Amount</th></tr></thead>
+            <tbody>${items
+              .map(
+                (it) => `<tr>
+                <td class="mono">${esc(it.pass_no)}</td>
+                <td>${typeBadge(it.pass_type)}</td>
+                <td class="mono">${esc(it.issue_date)}</td>
+                <td>${esc(it.party_name)}</td>
+                <td><div class="cell-main">${esc(it.item_name)}</div><div class="cell-sub mono">${esc(it.item_code || "")}</div></td>
+                <td>${esc(it.unit)}</td>
+                <td class="num">${fmtQty(it.qty)}</td>
+                <td class="num">${fmtQty(it.returned_qty)}</td>
+                <td class="num">${fmtQty(it.pending_qty)}</td>
+                <td class="num">${fmtMoney(it.amount)}</td>
+              </tr>`
+              )
+              .join("")}</tbody></table>`
+        : `<div class="empty-state">No item records match these filters.</div>`;
+    } else if (state.reportView === "parties") {
+      const parties = data.parties || [];
+      wrap.innerHTML = parties.length
+        ? `<table class="erp-table">
+            <thead><tr><th>Party Name</th><th>GSTIN</th><th class="num">Total Passes</th><th class="num">RGP</th><th class="num">NRGP</th><th class="num">Pending RGP</th><th class="num">Total Value</th><th class="num">Pending Value</th></tr></thead>
+            <tbody>${parties
+              .map(
+                (pt) => `<tr>
+                <td class="cell-main">${esc(pt.party_name)}</td>
+                <td class="mono">${esc(pt.party_gstin || "-")}</td>
+                <td class="num">${pt.total_passes}</td>
+                <td class="num">${pt.rgp_count}</td>
+                <td class="num">${pt.nrgp_count}</td>
+                <td class="num">${pt.pending_passes}</td>
+                <td class="num">${fmtMoney(pt.total_value)}</td>
+                <td class="num">${fmtMoney(pt.pending_value)}</td>
+              </tr>`
+              )
+              .join("")}</tbody></table>`
+        : `<div class="empty-state">No party records match these filters.</div>`;
+    } else {
+      const passes = data.passes || [];
+      wrap.innerHTML = passes.length
+        ? `<table class="erp-table">
+            <thead><tr><th>Pass No</th><th>Type</th><th>Issue Date</th><th>Exp. Return</th><th>Party</th><th>Dept</th><th class="num">Qty</th><th class="num">Pend.</th><th class="num">Value</th><th>Status</th></tr></thead>
+            <tbody>${passes
+              .map(
+                (p) => `<tr>
+                <td class="mono">${esc(p.pass_no)}</td>
+                <td>${typeBadge(p.pass_type)}</td>
+                <td class="mono">${esc(p.issue_date)}</td>
+                <td class="mono">${esc(p.expected_return_date || "-")}</td>
+                <td>${esc(p.party_name)}</td>
+                <td>${esc(p.department || "-")}</td>
+                <td class="num">${fmtQty(p.total_qty)}</td>
+                <td class="num">${p.pass_type === "RGP" ? fmtQty(p.pending_qty) : "-"}</td>
+                <td class="num">${fmtMoney(p.total_value)}</td>
+                <td>${statusBadge(p.effective_status, p.overdue_days)}</td>
+              </tr>`
+              )
+              .join("")}</tbody></table>`
+        : `<div class="empty-state">No gate passes match these filters.</div>`;
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------------- Parties Master ----------------
+async function loadParties() {
+  try {
+    const q = document.getElementById("partySearchInput").value.trim();
+    const data = await api(`/api/parties?search=${encodeURIComponent(q)}`);
+    state.parties = data.parties || [];
+    const wrap = document.getElementById("partiesTableWrap");
+    if (!state.parties.length) {
+      wrap.innerHTML = `<div class="empty-state">No parties found. Add a vendor, job worker, or buyer to speed up gate pass entry.</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table class="erp-table">
+        <thead>
+          <tr>
+            <th>Party Name</th>
+            <th>Category</th>
+            <th>Contact</th>
+            <th>GSTIN</th>
+            <th class="num">Passes</th>
+            <th class="num">Total Value</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${state.parties
+            .map(
+              (p) => `
+            <tr>
+              <td><div class="cell-main">${esc(p.name)}</div><div class="cell-sub">${esc(p.address || "-")}</div></td>
+              <td><span class="badge">${esc(p.party_type)}</span></td>
+              <td><div>${esc(p.contact_person || "-")}</div><div class="cell-sub mono">${esc(p.phone || "")}</div></td>
+              <td class="mono">${esc(p.gstin || "-")}</td>
+              <td class="num">${p.pass_count || 0}</td>
+              <td class="num">${fmtMoney(p.total_value || 0)}</td>
+              <td class="num">
+                <div class="row-actions">
+                  <button class="act-btn" onclick="openEditPartyModal(${p.id})">Edit</button>
+                  <button class="act-btn danger" onclick="confirmDeleteParty(${p.id}, '${esc(p.name).replace(/'/g, "\\'")}')">Delete</button>
+                </div>
+              </td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function openAddPartyModal() {
+  document.getElementById("partyForm").reset();
+  document.getElementById("pId").value = "";
+  document.getElementById("partyModalTitle").textContent = "Add Party / Vendor";
+  openModal("partyModal");
+}
+
+window.openEditPartyModal = function (id) {
+  const p = state.parties.find((x) => x.id === id);
+  if (!p) return;
+  document.getElementById("pId").value = p.id;
+  document.getElementById("partyModalTitle").textContent = `Edit Party — ${p.name}`;
+  document.getElementById("pName").value = p.name || "";
+  document.getElementById("pType").value = p.party_type || "Vendor";
+  document.getElementById("pContact").value = p.contact_person || "";
+  document.getElementById("pPhone").value = p.phone || "";
+  document.getElementById("pEmail").value = p.email || "";
+  document.getElementById("pGstin").value = p.gstin || "";
+  document.getElementById("pAddress").value = p.address || "";
+  openModal("partyModal");
+};
+
+async function submitPartyForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("pId").value;
+  const payload = {
+    name: document.getElementById("pName").value.trim(),
+    party_type: document.getElementById("pType").value,
+    contact_person: document.getElementById("pContact").value.trim(),
+    phone: document.getElementById("pPhone").value.trim(),
+    email: document.getElementById("pEmail").value.trim(),
+    gstin: document.getElementById("pGstin").value.trim(),
+    address: document.getElementById("pAddress").value.trim(),
+  };
+  try {
+    if (id) {
+      await api(`/api/parties/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      showToast("Party updated");
+    } else {
+      await api("/api/parties", { method: "POST", body: JSON.stringify(payload) });
+      showToast("Party added");
+    }
+    closeModal("partyModal");
+    loadParties();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.confirmDeleteParty = function (id, name) {
+  document.getElementById("confirmTitle").textContent = "Delete Party";
+  document.getElementById("confirmMessage").textContent = `Delete "${name}" from Parties Master? Existing gate passes will keep their printed party text.`;
+  state.confirmCallback = async () => {
+    await api(`/api/parties/${id}`, { method: "DELETE" });
+    showToast(`Deleted party ${name}`);
+    closeModal("confirmModal");
+    loadParties();
+  };
+  openModal("confirmModal");
+};
+
+// ---------------- Settings ----------------
+async function loadSettings() {
+  try {
+    state.settings = await api("/api/settings");
+    document.getElementById("sidebarCompanyName").textContent = state.settings.company_name || "GateFlow ERP";
+  } catch {
+    // keep defaults
+  }
+}
+
+async function loadSettingsForm() {
+  await loadSettings();
+  const form = document.getElementById("settingsForm");
+  Object.entries(state.settings).forEach(([k, v]) => {
+    if (form.elements[k]) form.elements[k].value = v ?? "";
+  });
+}
+
+async function submitSettingsForm(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = Object.fromEntries(fd.entries());
+  try {
+    state.settings = await api("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
+    document.getElementById("sidebarCompanyName").textContent = state.settings.company_name;
+    showToast("ERP settings saved");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function refreshActiveView() {
+  if (state.activeTab === "dashboard") loadDashboard();
+  else if (state.activeTab === "passes") loadPassesRegister();
+  else if (state.activeTab === "reports") loadReports();
+  else if (state.activeTab === "parties") loadParties();
+}
+
+// ---------------- Event Bindings ----------------
+function initEvents() {
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll("[data-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.filterStatus) {
+        state.passFilters.status = btn.dataset.filterStatus;
+        document.getElementById("passStatusFilter").value = btn.dataset.filterStatus;
+      }
+      switchTab(btn.dataset.goto);
+    });
+  });
+
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.close));
+  });
+
+  document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+    bd.addEventListener("click", (e) => {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  document.getElementById("newPassBtn").addEventListener("click", openNewPassModal);
+  document.getElementById("addPartyBtn").addEventListener("click", openAddPartyModal);
+
+  // Quick exports from topbar
+  document.getElementById("quickExcelBtn").addEventListener("click", () => {
+    const f = state.activeTab === "reports" ? state.reportFilters : state.passFilters;
+    window.location.href = `/api/export/excel?${buildFilterQS(f)}`;
+  });
+  document.getElementById("quickPdfBtn").addEventListener("click", () => {
+    const f = state.activeTab === "reports" ? state.reportFilters : state.passFilters;
+    const view = state.activeTab === "reports" ? state.reportView : "register";
+    window.location.href = `/api/export/pdf?${buildFilterQS(f, { view })}`;
+  });
+
+  // Register filters
+  document.querySelectorAll("#passTypeSegments .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#passTypeSegments .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.passFilters.pass_type = b.dataset.type;
+      loadPassesRegister();
+    });
+  });
+  document.getElementById("passStatusFilter").addEventListener("change", (e) => {
+    state.passFilters.status = e.target.value;
+    loadPassesRegister();
+  });
+  document.getElementById("passDateFrom").addEventListener("change", (e) => {
+    state.passFilters.date_from = e.target.value;
+    loadPassesRegister();
+  });
+  document.getElementById("passDateTo").addEventListener("change", (e) => {
+    state.passFilters.date_to = e.target.value;
+    loadPassesRegister();
+  });
+  document.getElementById("passSearchInput").addEventListener("input", (e) => {
+    state.passFilters.search = e.target.value;
+    loadPassesRegister();
+  });
+  document.getElementById("clearPassFiltersBtn").addEventListener("click", () => {
+    state.passFilters = { pass_type: "ALL", status: "ALL", date_from: "", date_to: "", search: "" };
+    document.querySelectorAll("#passTypeSegments .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.type === "ALL"));
+    document.getElementById("passStatusFilter").value = "ALL";
+    document.getElementById("passDateFrom").value = "";
+    document.getElementById("passDateTo").value = "";
+    document.getElementById("passSearchInput").value = "";
+    loadPassesRegister();
+  });
+  document.getElementById("registerExcelBtn").addEventListener("click", () => {
+    window.location.href = `/api/export/excel?${buildFilterQS(state.passFilters)}`;
+  });
+  document.getElementById("registerPdfBtn").addEventListener("click", () => {
+    window.location.href = `/api/export/pdf?${buildFilterQS(state.passFilters, { view: "register" })}`;
+  });
+
+  // Report filters
+  document.querySelectorAll("#reportViewSegments .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#reportViewSegments .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.reportView = b.dataset.rview;
+      loadReports();
+    });
+  });
+  ["repTypeFilter", "repStatusFilter", "repDateFrom", "repDateTo"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      state.reportFilters.pass_type = document.getElementById("repTypeFilter").value;
+      state.reportFilters.status = document.getElementById("repStatusFilter").value;
+      state.reportFilters.date_from = document.getElementById("repDateFrom").value;
+      state.reportFilters.date_to = document.getElementById("repDateTo").value;
+      loadReports();
+    });
+  });
+  document.getElementById("repSearch").addEventListener("input", (e) => {
+    state.reportFilters.search = e.target.value;
+    loadReports();
+  });
+  document.getElementById("repDownloadExcelBtn").addEventListener("click", () => {
+    window.location.href = `/api/export/excel?${buildFilterQS(state.reportFilters)}`;
+  });
+  document.getElementById("repDownloadPdfBtn").addEventListener("click", () => {
+    window.location.href = `/api/export/pdf?${buildFilterQS(state.reportFilters, { view: state.reportView })}`;
+  });
+
+  // Pass Form events
+  document.querySelectorAll("#formTypeSegments .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => setFormType(b.dataset.ftype, true));
+  });
+  const partnerNameInp = document.getElementById("fPartyName");
+  if (partnerNameInp) {
+    const syncPartnerFromList = () => {
+      const typed = partnerNameInp.value.trim().toLowerCase();
+      const party = state.parties.find((p) => String(p.name || "").trim().toLowerCase() === typed);
+      if (party) {
+        document.getElementById("fPartyId").value = party.id;
+        document.getElementById("fPartyAddress").value = party.address || "";
+        document.getElementById("fPartyGstin").value = party.gstin || "";
+        document.getElementById("fPartyEmail").value = party.email || "";
+        document.getElementById("fPartyKindAttend").value = party.contact_person || "";
+        document.getElementById("fPartyPhone").value = party.phone || "";
+        document.getElementById("fSaveParty").checked = false;
+      } else {
+        document.getElementById("fPartyId").value = "";
+      }
+    };
+    partnerNameInp.addEventListener("change", syncPartnerFromList);
+    partnerNameInp.addEventListener("input", syncPartnerFromList);
+  }
+  document.getElementById("addItemRowBtn").addEventListener("click", () => {
+    state.formItems.push({ item_code: "", item_name: "", hsn_sac: "", unit: "PCS", qty: 1, rate: 0, remarks: "" });
+    renderItemEditorRows();
+  });
+  document.getElementById("passForm").addEventListener("submit", submitPassForm);
+
+  // Return Form
+  document.getElementById("fillAllPendingBtn").addEventListener("click", () => {
+    document.querySelectorAll(".ret-qty-input").forEach((inp) => {
+      if (!inp.disabled) inp.value = inp.dataset.pending;
+    });
+  });
+  document.getElementById("returnForm").addEventListener("submit", submitReturnForm);
+
+  // Parties
+  document.getElementById("partySearchInput").addEventListener("input", loadParties);
+  document.getElementById("partyForm").addEventListener("submit", submitPartyForm);
+
+  // Settings & Backup
+  document.getElementById("settingsForm").addEventListener("submit", submitSettingsForm);
+  document.getElementById("downloadBackupBtn").addEventListener("click", () => {
+    window.location.href = "/api/export/backup";
+  });
+  document.getElementById("backupExcelBtn").addEventListener("click", () => {
+    window.location.href = "/api/export/excel";
+  });
+
+  // Delete confirm
+  document.getElementById("confirmProceedBtn").addEventListener("click", async () => {
+    if (state.confirmCallback) {
+      try {
+        await state.confirmCallback();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+  });
+
+  // Aviro pill search bar + sidebar utility icons
+  const todayEl = document.getElementById("topbarTodayDate");
+  if (todayEl) {
+    const dt = new Date();
+    todayEl.textContent = dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
+
+  const gForm = document.getElementById("globalSearchForm");
+  const gInput = document.getElementById("globalSearchInput");
+  if (gForm && gInput) {
+    gForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.passFilters.search = gInput.value.trim();
+      document.getElementById("passSearchInput").value = state.passFilters.search;
+      switchTab("passes");
+    });
+  }
+
+  const sideSearchBtn = document.getElementById("sideSearchBtn");
+  if (sideSearchBtn) {
+    sideSearchBtn.addEventListener("click", () => {
+      switchTab("passes");
+      setTimeout(() => {
+        const inp = document.getElementById("passSearchInput");
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 120);
+    });
+  }
+
+  const deptSelect = document.getElementById("fDepartment");
+  if (deptSelect) {
+    deptSelect.addEventListener("change", () => syncDepartmentOtherVisibility(true));
+  }
+
+  const sideBellBtn = document.getElementById("sideBellBtn");
+  if (sideBellBtn) {
+    sideBellBtn.addEventListener("click", async () => {
+      try {
+        const data = await api("/api/dashboard");
+        const overdue = data.overdue_list || [];
+        const pending = data.pending_list || [];
+        const logs = (data.audit_logs || []).slice(0, 6);
+        const body = document.getElementById("notifModalBody");
+        const sub = document.getElementById("notifModalSub");
+        sub.textContent = `${overdue.length} Overdue • ${pending.length} Pending RGP • ${logs.length} Recent events`;
+
+        let html = "";
+        overdue.forEach((p) => {
+          html += `
+            <div class="notif-item" onclick="closeModal('notifModal');openReturnModal(${p.id});">
+              <span class="notif-dot red"></span>
+              <div class="row-body">
+                <div class="row-title">Overdue: ${esc(p.pass_no)} — ${esc(p.party_name)}</div>
+                <div class="row-sub">${p.overdue_days}d overdue • ${fmtQty(p.pending_qty)} pending units</div>
+              </div>
+            </div>`;
+        });
+        pending
+          .filter((p) => p.effective_status !== "Overdue")
+          .forEach((p) => {
+            html += `
+              <div class="notif-item" onclick="closeModal('notifModal');openReturnModal(${p.id});">
+                <span class="notif-dot amber"></span>
+                <div class="row-body">
+                  <div class="row-title">Pending Return: ${esc(p.pass_no)}</div>
+                  <div class="row-sub">${esc(p.party_name)} • Due ${esc(p.expected_return_date || "-")}</div>
+                </div>
+              </div>`;
+          });
+        logs.forEach((l) => {
+          html += `
+            <div class="notif-item" onclick="closeModal('notifModal');">
+              <span class="notif-dot green"></span>
+              <div class="row-body">
+                <div class="row-title">${esc(l.action)} — ${esc(l.details)}</div>
+                <div class="row-sub mono">${esc(l.created_at)}</div>
+              </div>
+            </div>`;
+        });
+
+        body.innerHTML = html || `<div class="empty-state">No alerts right now. All caught up!</div>`;
+        openModal("notifModal");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  const notifViewReg = document.getElementById("notifViewRegisterBtn");
+  if (notifViewReg) {
+    notifViewReg.addEventListener("click", () => {
+      closeModal("notifModal");
+      state.passFilters.status = "PENDING_RGP";
+      document.getElementById("passStatusFilter").value = "PENDING_RGP";
+      switchTab("passes");
+    });
+  }
+
+  const themeBtn = document.getElementById("themeToggleBtn");
+  if (themeBtn) {
+    const savedTheme = localStorage.getItem("gateflow_theme") || "light";
+    if (savedTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    themeBtn.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      else document.documentElement.removeAttribute("data-theme");
+      localStorage.setItem("gateflow_theme", next);
+    });
+  }
+}
+
+function highlightRequiredStars() {
+  document.querySelectorAll(".field label, .items-editor-table th").forEach((el) => {
+    if (el.dataset.starStyled) return;
+    if (el.textContent.includes("*")) {
+      el.innerHTML = el.innerHTML.replace(/\*/g, '<span class="req-star">*</span>');
+    }
+    el.dataset.starStyled = "1";
+  });
+}
+
+(async function boot() {
+  highlightRequiredStars();
+  initEvents();
+  await loadSettings();
+  await loadDashboard();
+})();

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+
+# Local ERP Database (auto-created with sample data on first run)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+
+# Node / OS
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

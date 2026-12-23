@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GateFlow ERP — RGP &amp; NRGP Gate Pass Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="side-top">
+        <div class="brand-mark brand-logo-wrap" title="IMET — Idea To Reality">
+          <img src="/imet-logo.png" alt="IMET Logo" class="brand-logo-img" />
+        </div>
+        <div class="side-utils">
+          <button class="side-util-btn" id="sideSearchBtn" title="Quick Search" aria-label="Quick Search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
+          <button class="side-util-btn" id="themeToggleBtn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button class="side-util-btn" id="sideBellBtn" title="Pending RGP Returns" aria-label="Pending RGP Returns">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="bell-dot" id="sideBellBadge">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="brand">
+        <div class="brand-text">
+          <div class="brand-name" id="sidebarCompanyName">GATEFLOW ERP</div>
+          <div class="brand-sub">RGP / NRGP Control</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main Navigation">
+        <button class="nav-item active" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-tab="passes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Gate Passes</span>
+          <span class="nav-badge" id="navPendingBadge">0</span>
+        </button>
+        <button class="nav-item" data-tab="reports">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Reports &amp; Export</span>
+        </button>
+        <button class="nav-item" data-tab="parties">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Parties / Vendors</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings &amp; Backup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-pill">
+          <span class="dot-live"></span>
+          <span>SQLite ERP Storage</span>
+        </div>
+        <div class="sidebar-note">Local Persistent Database</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <!-- Page Header -->
+      <header class="phead">
+        <div>
+          <h1 class="page-title" id="pageTitle">Dashboard</h1>
+          <p class="page-subtitle" id="pageSubtitle">Real-time overview of returnable &amp; non-returnable material movement</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-caps" id="quickExcelBtn" title="Download Excel Workbook">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Excel</span>
+          </button>
+          <button class="btn btn-secondary btn-caps" id="quickPdfBtn" title="Download PDF Report">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>PDF</span>
+          </button>
+          <button class="btn btn-deep btn-caps" id="newPassBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Gate Pass</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+          <div id="dashboardHero"></div>
+
+          <div class="kpi-grid" id="dashboardKpis"></div>
+
+          <div class="grid-2-1">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Monthly Dispatch Trend</h2>
+                  <p class="card-desc">RGP vs NRGP volume over the last 6 months</p>
+                </div>
+                <div class="legend">
+                  <span class="legend-item"><i class="swatch" style="background:#16a34a"></i>RGP</span>
+                  <span class="legend-item"><i class="swatch" style="background:#dc2626"></i>NRGP</span>
+                </div>
+              </div>
+              <div class="chart-wrap" id="monthlyChartWrap"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Pending &amp; Overdue Returns</h2>
+                  <p class="card-desc">Materials awaiting inward return at gate</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-goto="passes" data-filter-status="PENDING_RGP">View All</button>
+              </div>
+              <div class="aviro-list-wrap" id="pendingReturnsTable"></div>
+            </div>
+          </div>
+
+          <div class="grid-1-1">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Status Breakdown</h2>
+                  <p class="card-desc">Live distribution across all gate passes</p>
+                </div>
+              </div>
+              <div class="status-bars" id="statusBreakdown"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Recent Gate Passes</h2>
+                  <p class="card-desc">Latest outward RGP &amp; NRGP entries</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-goto="passes">Open Register</button>
+              </div>
+              <div class="aviro-list-wrap" id="recentPassesTable"></div>
+            </div>
+          </div>
+
+          <div class="card card--deep audit-hero-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">ERP Audit Trail</h2>
+                <p class="card-desc">Recent create, update, return, and delete events</p>
+              </div>
+              <button class="btn btn-primary btn-sm" data-goto="reports">Open Reports</button>
+            </div>
+            <div class="audit-list" id="auditLogList"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: GATE PASSES REGISTER -->
+        <section class="view" id="view-passes">
+          <div class="card filter-card">
+            <div class="filter-bar">
+              <div class="segmented" id="passTypeSegments">
+                <button class="seg-btn active" data-type="ALL">All</button>
+                <button class="seg-btn" data-type="RGP">RGP (Returnable)</button>
+                <button class="seg-btn" data-type="NRGP">NRGP (Non-Returnable)</button>
+              </div>
+              <div class="filter-inputs">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="passSearchInput" placeholder="Search pass no, party, item, vehicle..." />
+                </div>
+                <select id="passStatusFilter" class="input-sm">
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING_RGP">Pending RGP (All Open)</option>
+                  <option value="Open">Open</option>
+                  <option value="Partial Return">Partial Return</option>
+                  <option value="Overdue">Overdue</option>
+                  <option value="Returned">Returned</option>
+                  <option value="Dispatched">Dispatched (NRGP)</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+                <input type="date" id="passDateFrom" class="input-sm" title="From Date" />
+                <input type="date" id="passDateTo" class="input-sm" title="To Date" />
+                <button class="btn btn-ghost btn-sm" id="clearPassFiltersBtn">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Gate Pass Register</h2>
+                <p class="card-desc" id="registerCountLabel">Showing 0 records</p>
+              </div>
+              <div class="inline-actions">
+                <button class="btn btn-secondary btn-sm" id="registerExcelBtn">Download Excel (.xlsx)</button>
+                <button class="btn btn-secondary btn-sm" id="registerPdfBtn">Download PDF</button>
+              </div>
+            </div>
+            <div class="table-wrap" id="passesRegisterTable"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: REPORTS & EXPORT -->
+        <section class="view" id="view-reports">
+          <div class="card filter-card">
+            <div class="filter-bar">
+              <div class="segmented" id="reportViewSegments">
+                <button class="seg-btn active" data-rview="register">Gate Pass Register</button>
+                <button class="seg-btn" data-rview="items">Item-Wise Movement</button>
+                <button class="seg-btn" data-rview="parties">Party-Wise Summary</button>
+              </div>
+              <div class="filter-inputs">
+                <select id="repTypeFilter" class="input-sm">
+                  <option value="ALL">All Types</option>
+                  <option value="RGP">RGP Only</option>
+                  <option value="NRGP">NRGP Only</option>
+                </select>
+                <select id="repStatusFilter" class="input-sm">
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING_RGP">Pending RGP</option>
+                  <option value="Overdue">Overdue Only</option>
+                  <option value="Returned">Returned</option>
+                  <option value="Dispatched">Dispatched</option>
+                </select>
+                <input type="date" id="repDateFrom" class="input-sm" />
+                <input type="date" id="repDateTo" class="input-sm" />
+                <input type="text" id="repSearch" class="input-sm" placeholder="Filter party / item..." />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="reportSummaryKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="reportTableTitle">Gate Pass Register Preview</h2>
+                <p class="card-desc">Download multi-sheet Excel workbook or formatted A4 landscape PDF</p>
+              </div>
+              <div class="inline-actions">
+                <button class="btn btn-secondary" id="repDownloadExcelBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Export Excel (.xlsx)</span>
+                </button>
+                <button class="btn btn-primary" id="repDownloadPdfBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <span>Export PDF Report</span>
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap" id="reportTableWrap"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PARTIES MASTER -->
+        <section class="view" id="view-parties">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Parties &amp; Vendors Master</h2>
+                <p class="card-desc">Reusable vendors, job workers, service centers, and transporters</p>
+              </div>
+              <div class="inline-actions">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="partySearchInput" placeholder="Search vendor, GSTIN..." />
+                </div>
+                <button class="btn btn-primary" id="addPartyBtn">+ Add Party</button>
+              </div>
+            </div>
+            <div class="table-wrap" id="partiesTableWrap"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: SETTINGS & BACKUP -->
+        <section class="view" id="view-settings">
+          <div class="grid-2-1">
+            <form class="card form-card" id="settingsForm">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Company &amp; ERP Configuration</h2>
+                  <p class="card-desc">Appears on PDF Challans, Excel Workbooks, and Pass Numbering</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+              </div>
+              <div class="form-grid">
+                <div class="field col-span-2">
+                  <label>Company / Organization Name</label>
+                  <input type="text" name="company_name" required />
+                </div>
+                <div class="field col-span-2">
+                  <label>Division / Tagline</label>
+                  <input type="text" name="company_tagline" />
+                </div>
+                <div class="field col-span-2">
+                  <label>Plant / Registered Address</label>
+                  <textarea name="company_address" rows="2"></textarea>
+                </div>
+                <div class="field">
+                  <label>GSTIN</label>
+                  <input type="text" name="company_gstin" />
+                </div>
+                <div class="field">
+                  <label>Phone</label>
+                  <input type="text" name="company_phone" />
+                </div>
+                <div class="field">
+                  <label>Email</label>
+                  <input type="email" name="company_email" />
+                </div>
+                <div class="field">
+                  <label>Currency Symbol</label>
+                  <input type="text" name="currency_symbol" maxlength="4" />
+                </div>
+                <div class="field">
+                  <label>RGP Prefix</label>
+                  <input type="text" name="rgp_prefix" maxlength="8" />
+                </div>
+                <div class="field">
+                  <label>NRGP Prefix</label>
+                  <input type="text" name="nrgp_prefix" maxlength="8" />
+                </div>
+                <div class="field col-span-2">
+                  <label>Default Challan Terms &amp; Conditions</label>
+                  <textarea name="terms_note" rows="3"></textarea>
+                </div>
+              </div>
+            </form>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Data Backup &amp; Storage</h2>
+                  <p class="card-desc">All data is stored in a single local SQLite database</p>
+                </div>
+              </div>
+              <div class="backup-box">
+                <p class="muted-text">Download a complete JSON snapshot of all gate passes, line items, return logs, party masters, and settings anytime for safe archiving.</p>
+                <button class="btn btn-secondary full-width" id="downloadBackupBtn">Download Full JSON Backup</button>
+                <button class="btn btn-secondary full-width" id="backupExcelBtn">Download Full Excel Archive (.xlsx)</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT GATE PASS -->
+  <div class="modal-backdrop" id="passModal">
+    <div class="modal modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3 id="passModalTitle">New Gate Pass</h3>
+          <p class="modal-sub">Fill dispatch details and material line items</p>
+        </div>
+        <button class="icon-btn" data-close="passModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="passForm" class="modal-body">
+        <input type="hidden" id="passFormId" />
+
+        <div class="type-switch-row">
+          <div class="segmented" id="formTypeSegments">
+            <button type="button" class="seg-btn active" data-ftype="RGP">RGP — Returnable Gate Pass</button>
+            <button type="button" class="seg-btn" data-ftype="NRGP">NRGP — Non-Returnable Gate Pass</button>
+          </div>
+          <div class="status-override-wrap" id="editStatusWrap" style="display:none;">
+            <label>Status</label>
+            <select id="passFormStatus" class="input-sm">
+              <option value="Active">Auto (Active)</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid cols-4">
+          <div class="field">
+            <label for="fPassNo">Gate Pass No *</label>
+            <input type="text" id="fPassNo" required />
+          </div>
+          <div class="field">
+            <label for="fIssueDate">Issue Date *</label>
+            <input type="date" id="fIssueDate" required />
+          </div>
+          <div class="field" id="expReturnField">
+            <label for="fExpReturnDate">Expected Return Date *</label>
+            <input type="date" id="fExpReturnDate" required />
+          </div>
+          <div class="field">
+            <label for="fDepartment">Department *</label>
+            <select id="fDepartment" required>
+              <option value="Design">Design</option>
+              <option value="Accountant and Admin Maintenance">Accountant and Admin Maintenance</option>
+              <option value="Production">Production</option>
+              <option value="Store">Store</option>
+              <option value="Assembly">Assembly</option>
+              <option value="Other">Other</option>
+            </select>
+            <div class="dept-other-wrap" id="fDepartmentOtherWrap" style="display:none;">
+              <input type="text" id="fDepartmentOther" placeholder="Enter other department name..." />
+            </div>
+          </div>
+          <div class="field">
+            <label for="fConsumePerson">Consume Person Name *</label>
+            <input type="text" id="fConsumePerson" required placeholder="Person name" />
+          </div>
+          <div class="field">
+            <label for="fPoRef">Reference No. (PO / Challan) *</label>
+            <input type="text" id="fPoRef" required placeholder="PO / Challan No." />
+          </div>
+          <div class="field col-span-2">
+            <label for="fPurpose">Purpose *</label>
+            <input type="text" id="fPurpose" required placeholder="e.g. Calibration, Job work, Scrap disposal" />
+          </div>
+        </div>
+
+        <div class="section-divider">
+          <span>Partner Details</span>
+        </div>
+        <input type="hidden" id="fPartyId" />
+        <div class="form-grid cols-4">
+          <div class="field col-span-2">
+            <label for="fPartyName">Partner Name *</label>
+            <input type="text" id="fPartyName" list="partnerOptionsList" required placeholder="Select or type partner name..." autocomplete="off" />
+            <datalist id="partnerOptionsList"></datalist>
+          </div>
+          <div class="field col-span-2">
+            <label for="fPartyAddress">Address *</label>
+            <input type="text" id="fPartyAddress" required placeholder="Full address" />
+          </div>
+          <div class="field">
+            <label for="fPartyGstin">GST No. *</label>
+            <input type="text" id="fPartyGstin" required placeholder="GSTIN number" />
+          </div>
+          <div class="field">
+            <label for="fPartyEmail">E-mail *</label>
+            <input type="email" id="fPartyEmail" required placeholder="partner@company.com" />
+          </div>
+          <div class="field">
+            <label for="fPartyKindAttend">Kind Attend *</label>
+            <input type="text" id="fPartyKindAttend" required placeholder="Attention / contact person" />
+          </div>
+          <div class="field">
+            <label for="fPartyPhone">Contact No. *</label>
+            <input type="text" id="fPartyPhone" required placeholder="Mobile / phone number" />
+          </div>
+          <div class="field col-span-2">
+            <label for="fPartyStateName">State Name *</label>
+            <input type="text" id="fPartyStateName" required placeholder="e.g. Haryana, Delhi, Maharashtra" />
+          </div>
+          <div class="field col-span-2">
+            <label for="fPartyStateCode">State Code *</label>
+            <input type="text" id="fPartyStateCode" required placeholder="e.g. 06, 07, 27" />
+          </div>
+        </div>
+        <label class="checkbox-inline" id="savePartyCheckWrap">
+          <input type="checkbox" id="fSaveParty" />
+          <span>Save this partner to Parties Master for future gate passes</span>
+        </label>
+
+        <div class="section-divider">Transport Details</div>
+        <div class="form-grid cols-4">
+          <div class="field">
+            <label for="fVehicleNo">Vehicle No</label>
+            <input type="text" id="fVehicleNo" placeholder="HR-55-T-9082" />
+          </div>
+          <div class="field">
+            <label for="fEwayNo">E-Way No</label>
+            <input type="text" id="fEwayNo" placeholder="E-Way Bill No." />
+          </div>
+          <div class="field">
+            <label for="fDriverName">Driver Name</label>
+            <input type="text" id="fDriverName" placeholder="Driver name" />
+          </div>
+          <div class="field">
+            <label for="fDriverPhone">Driver No.</label>
+            <input type="text" id="fDriverPhone" placeholder="Mobile number" />
+          </div>
+        </div>
+
+        <div class="section-divider items-header">
+          <span>Material Line Items</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="addItemRowBtn">+ Add Row</button>
+        </div>
+        <div class="items-editor-wrap">
+          <table class="items-editor-table">
+            <thead>
+              <tr>
+                <th style="width:90px">Code</th>
+                <th>Item Description *</th>
+                <th style="width:76px">HSN/SAC</th>
+                <th style="width:72px">Unit</th>
+                <th style="width:78px">Qty *</th>
+                <th style="width:95px">Rate</th>
+                <th style="width:105px" class="num">Amount</th>
+                <th style="width:130px">Remarks</th>
+                <th style="width:36px"></th>
+              </tr>
+            </thead>
+            <tbody id="itemRowsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="modal-totals">
+          <span id="formTotalSummary">0 Items &bull; Qty: 0</span>
+          <strong>Grand Total: <span id="formGrandTotal">₹0.00</span></strong>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="passModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="savePassSubmitBtn">Save Gate Pass</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORD RETURN (RGP) -->
+  <div class="modal-backdrop" id="returnModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3 id="returnModalTitle">Record Inward Return</h3>
+          <p class="modal-sub" id="returnModalSub"></p>
+        </div>
+        <button class="icon-btn" data-close="returnModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="returnForm" class="modal-body">
+        <input type="hidden" id="returnPassId" />
+        <div class="form-grid cols-3">
+          <div class="field">
+            <label>Return Date *</label>
+            <input type="date" id="rDate" required />
+          </div>
+          <div class="field">
+            <label>Vendor Challan / DC No</label>
+            <input type="text" id="rChallanNo" placeholder="e.g. DC-4412" />
+          </div>
+          <div class="field">
+            <label>Received By (Store/Security)</label>
+            <input type="text" id="rReceivedBy" placeholder="Store Keeper" />
+          </div>
+        </div>
+
+        <div class="items-editor-wrap" style="margin-top:14px;">
+          <table class="items-editor-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th class="num" style="width:80px">Sent</th>
+                <th class="num" style="width:80px">Returned</th>
+                <th class="num" style="width:80px">Pending</th>
+                <th style="width:110px">Return Now</th>
+              </tr>
+            </thead>
+            <tbody id="returnItemsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+          <label>Inspection / Gate Remarks</label>
+          <input type="text" id="rRemarks" placeholder="Condition OK / calibration certificate received" />
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary btn-sm" id="fillAllPendingBtn">Fill All Pending</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn btn-ghost" data-close="returnModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Inward Return</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: VIEW CHALLAN DETAILS -->
+  <div class="modal-backdrop" id="viewModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3 id="viewModalTitle">Gate Pass Details</h3>
+          <p class="modal-sub" id="viewModalSub"></p>
+        </div>
+        <button class="icon-btn" data-close="viewModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="viewModalBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="viewModal">Close</button>
+        <button type="button" class="btn btn-secondary" id="viewEditBtn">Edit</button>
+        <button type="button" class="btn btn-secondary" id="viewReturnBtn" style="display:none;">Record Return</button>
+        <button type="button" class="btn btn-primary" id="viewPdfBtn">Download Official PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PARTY ADD/EDIT -->
+  <div class="modal-backdrop" id="partyModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="partyModalTitle">Add Party</h3>
+          <p class="modal-sub">Save vendor, job worker, or buyer details</p>
+        </div>
+        <button class="icon-btn" data-close="partyModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="partyForm" class="modal-body">
+        <input type="hidden" id="pId" />
+        <div class="form-grid">
+          <div class="field col-span-2">
+            <label>Party / Company Name *</label>
+            <input type="text" id="pName" required />
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select id="pType">
+              <option value="Vendor">Vendor</option>
+              <option value="Job Worker">Job Worker</option>
+              <option value="Service Center">Service Center</option>
+              <option value="Buyer">Buyer</option>
+              <option value="Transporter">Transporter</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Contact Person</label>
+            <input type="text" id="pContact" />
+          </div>
+          <div class="field">
+            <label>Phone</label>
+            <input type="text" id="pPhone" />
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="pEmail" />
+          </div>
+          <div class="field col-span-2">
+            <label>GSTIN</label>
+            <input type="text" id="pGstin" />
+          </div>
+          <div class="field col-span-2">
+            <label>Address</label>
+            <textarea id="pAddress" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="partyModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Party</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DELETE CONFIRMATION -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <div>
+          <h3 id="confirmTitle">Confirm Delete</h3>
+        </div>
+        <button class="icon-btn" data-close="confirmModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="muted-text"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmProceedBtn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOTIFICATIONS -->
+  <div class="modal-backdrop" id="notifModal">
+    <div class="modal modal-sm" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h3>Notifications &amp; Alerts</h3>
+          <p class="modal-sub" id="notifModalSub">Live RGP returns &amp; recent activity</p>
+        </div>
+        <button class="icon-btn" data-close="notifModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="notifModalBody" style="max-height:60vh;padding:12px 16px;"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" id="notifViewRegisterBtn">Open Pending Register</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="notifModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

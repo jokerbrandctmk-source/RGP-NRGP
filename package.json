@@ -1,0 +1,10 @@
+{
+  "name": "rgp-nrgp-gatepass-erp",
+  "version": "1.0.0",
+  "description": "GateFlow ERP — RGP & NRGP Gate Pass Management Software",
+  "private": true,
+  "scripts": {
+    "dev": "python -u server.py",
+    "start": "python -u server.py"
+  }
+}
