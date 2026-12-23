@@ -704,22 +704,75 @@ html[data-theme="dark"] .hero-carousel .hstep span {
 .hero-carousel .hero-nav-arrow:hover { background: #16a34a; border-color: #16a34a; color: #fff; }
 .hero-carousel .hero-progress-fill { background: #dc2626; }
 
-/* Solid Red Stepper Line & Dots */
+/* Working Interactive Red Stepper Line & Dots */
 .hero-carousel .hero-stepper::before {
-  height: 4px;
-  top: 6px;
-  background: #dc2626;
-  background-size: 100% 100%;
-  animation: none;
+  display: none;
 }
 
-.hero-carousel .hstep:nth-child(1) .hstep-dot,
-.hero-carousel .hstep:nth-child(2) .hstep-dot,
-.hero-carousel .hstep:nth-child(3) .hstep-dot,
-.hero-carousel .hstep:nth-child(4) .hstep-dot {
+.hero-stepper-track {
+  position: absolute;
+  top: 7px;
+  left: 14px;
+  right: 14px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.hero-stepper-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+  transition: width 0.5s var(--ease);
+}
+
+.hero-carousel button.hstep {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  align-items: center;
+  transition: transform 0.18s var(--ease);
+}
+
+.hero-carousel button.hstep:hover {
+  transform: translateY(-2px);
+}
+
+.hero-carousel .hstep .hstep-dot {
+  transition: transform 0.2s var(--ease), background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.hero-carousel .hstep.done .hstep-dot {
   background: #dc2626;
   border-color: #dc2626;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+  box-shadow: 0 2px 8px -2px rgba(220, 38, 38, 0.45);
+}
+
+.hero-carousel .hstep.active .hstep-dot {
+  background: #dc2626;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.22);
+  animation: redStagePulse 1.9s ease-in-out infinite;
+}
+
+.hero-carousel .hstep.pending .hstep-dot {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow: none;
+}
+
+.hero-carousel button.hstep:hover .hstep-dot {
+  transform: scale(1.18);
+  border-color: #dc2626;
+}
+
+@keyframes redStagePulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.24); }
+  50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.08); }
 }
 
 .hero-carousel .btn-primary {

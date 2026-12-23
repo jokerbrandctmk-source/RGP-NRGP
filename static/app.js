@@ -211,14 +211,27 @@ function buildSingleHeroHtml(focus, mode) {
     ? (isOverdue ? "Priority Overdue RGP" : "Active Returnable Pass")
     : "Latest Non-Returnable Pass";
 
-  const s1 = "done";
-  const s2 = isRgp ? (isPartial || isReturned ? "done" : (isOverdue ? "active" : "")) : "done";
-  const s3 = isRgp ? (isReturned ? "done" : (isPartial ? "active" : "")) : "done";
-  const s4 = isRgp ? (isReturned ? "done" : "") : "done";
+  const defaultStage = isRgp
+    ? (isReturned ? 4 : (isPartial ? 3 : (isOverdue ? 2 : 1)))
+    : 2;
+  const activeStage = Math.max(1, Math.min(4, Number(focus.tracking_stage || defaultStage)));
+  const fillPct = ((activeStage - 1) / 3) * 100;
 
   const step2Label = isRgp ? (isOverdue ? "Overdue Check" : "In Transit") : "Packed";
   const step3Label = isRgp ? "Partial Return" : "Security Exit";
   const step4Label = isRgp ? "Closed" : "Dispatched";
+  const stepLabels = ["Issued", step2Label, step3Label, step4Label];
+
+  const stepsHtml = stepLabels
+    .map((lbl, idx) => {
+      const n = idx + 1;
+      const cls = n < activeStage ? "done" : (n === activeStage ? "active" : "pending");
+      return `<button type="button" class="hstep ${cls}" onclick="setPassStage(${focus.id}, ${n}, '${esc(lbl)}')" title="Click to set stage: ${esc(lbl)}">
+        <span class="hstep-dot"></span>
+        <span>${esc(lbl)}</span>
+      </button>`;
+    })
+    .join("");
 
   return `
     <article class="hero-card">
@@ -251,11 +264,11 @@ function buildSingleHeroHtml(focus, mode) {
         <div class="hero-meta-item"><small>Pass Value</small><span>${fmtMoney(focus.total_value)}</span></div>
       </div>
       <div class="hero-bottom">
-        <div class="hero-stepper">
-          <div class="hstep ${s1}"><span class="hstep-dot"></span><span>Issued</span></div>
-          <div class="hstep ${s2}"><span class="hstep-dot"></span><span>${step2Label}</span></div>
-          <div class="hstep ${s3}"><span class="hstep-dot"></span><span>${step3Label}</span></div>
-          <div class="hstep ${s4}"><span class="hstep-dot"></span><span>${step4Label}</span></div>
+        <div class="hero-stepper" data-pass-id="${focus.id}">
+          <div class="hero-stepper-track">
+            <div class="hero-stepper-fill" style="width:${fillPct.toFixed(1)}%"></div>
+          </div>
+          ${stepsHtml}
         </div>
         <button class="btn btn-primary btn-caps" onclick="openViewModal(${focus.id})">View ${isDispatched ? "NRGP" : "Pass"} &rarr;</button>
       </div>
@@ -286,6 +299,19 @@ window.setHeroSlide = function (idx) {
 
 window.stepHeroSlide = function (delta) {
   window.setHeroSlide(heroSlideIdx + delta);
+};
+
+window.setPassStage = async function (passId, stage, label) {
+  try {
+    await api(`/api/passes/${passId}/stage`, {
+      method: "POST",
+      body: JSON.stringify({ stage }),
+    });
+    showToast(`Stage updated to "${label}"`);
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message, true);
+  }
 };
 
 function restartHeroTimer() {

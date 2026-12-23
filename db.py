@@ -86,6 +86,7 @@ def init_db() -> None:
                 approved_by TEXT DEFAULT '',
                 security_out_by TEXT DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'Open',
+                tracking_stage INTEGER NOT NULL DEFAULT 1,
                 notes TEXT DEFAULT '',
                 total_value REAL NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -143,6 +144,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE gate_passes ADD COLUMN party_state_name TEXT DEFAULT '';")
         if "party_state_code" not in cols:
             conn.execute("ALTER TABLE gate_passes ADD COLUMN party_state_code TEXT DEFAULT '';")
+        if "tracking_stage" not in cols:
+            conn.execute("ALTER TABLE gate_passes ADD COLUMN tracking_stage INTEGER NOT NULL DEFAULT 1;")
         conn.commit()
 
         count = conn.execute("SELECT COUNT(*) FROM gate_passes").fetchone()[0]
@@ -774,6 +777,31 @@ def delete_pass(pass_id: int) -> bool:
         )
         conn.commit()
         return True
+    finally:
+        conn.close()
+
+
+def update_pass_stage(pass_id: int, stage: int) -> dict[str, Any]:
+    """Update visual tracking stepper stage (1..4) for a gate pass."""
+    stage = max(1, min(4, int(stage)))
+    conn = get_connection()
+    try:
+        gp = conn.execute("SELECT pass_no, pass_type FROM gate_passes WHERE id = ?", (pass_id,)).fetchone()
+        if not gp:
+            raise ValueError("Gate pass not found")
+        labels_rgp = {1: "Issued", 2: "In Transit", 3: "Partial Return", 4: "Closed"}
+        labels_nrgp = {1: "Issued", 2: "Packed", 3: "Security Exit", 4: "Dispatched"}
+        label = (labels_rgp if gp["pass_type"] == "RGP" else labels_nrgp)[stage]
+        conn.execute(
+            "UPDATE gate_passes SET tracking_stage = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
+            (stage, pass_id),
+        )
+        conn.execute(
+            "INSERT INTO audit_logs (entity_type, entity_id, action, details) VALUES (?, ?, ?, ?)",
+            ("gate_pass", pass_id, "STAGE", f"Updated {gp['pass_no']} stage to {label}"),
+        )
+        conn.commit()
+        return get_pass_by_id(pass_id)  # type: ignore[return-value]
     finally:
         conn.close()
 

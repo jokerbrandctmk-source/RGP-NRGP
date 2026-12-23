@@ -177,6 +177,13 @@ class GatePassHandler(BaseHTTPRequestHandler):
                     updated = db.record_return(int(parts[2]), payload)
                     return self._send_json(HTTPStatus.OK, updated)
 
+            if path.startswith("/api/passes/") and path.endswith("/stage"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 4 and parts[2].isdigit():
+                    stage = int(payload.get("stage", 1))
+                    updated = db.update_pass_stage(int(parts[2]), stage)
+                    return self._send_json(HTTPStatus.OK, updated)
+
             if path == "/api/parties":
                 party = db.save_party(payload, party_id=None)
                 return self._send_json(HTTPStatus.CREATED, party)
