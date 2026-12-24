@@ -468,18 +468,29 @@ async function loadDashboard() {
 
     const rgpStatusWrap = document.getElementById("rgpStatusCardWrap");
     if (rgpStatusWrap) {
+      const rgpTotal = k.rgp_count ?? (Number(k.pending_rgp_count || 0) + Number(k.returned_rgp_count || 0));
       const nrgpOpen = k.nrgp_open_count ?? 0;
       const nrgpClosed = k.nrgp_closed_count ?? 0;
+      const nrgpTotal = k.nrgp_count ?? (Number(nrgpOpen) + Number(nrgpClosed));
       rgpStatusWrap.innerHTML = `
         <div class="status-pair-grid">
           <div class="card rgp-status-card">
             <div class="card-head rgp-status-head">
               <div>
                 <h2 class="card-title">RGP Status</h2>
-                <p class="card-desc">Open and closed returnable gate passes</p>
+                <p class="card-desc">Total, open and closed returnable gate passes</p>
               </div>
             </div>
             <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot total"></span>
+                  <span>Total</span>
+                </div>
+                <div class="rgp-status-val">${rgpTotal}</div>
+                <div class="rgp-status-meta">All RGP passes</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
               <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>
@@ -504,10 +515,19 @@ async function loadDashboard() {
             <div class="card-head rgp-status-head">
               <div>
                 <h2 class="card-title">NRGP Status</h2>
-                <p class="card-desc">Open and closed non-returnable gate passes</p>
+                <p class="card-desc">Total, open and closed non-returnable gate passes</p>
               </div>
             </div>
             <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot total"></span>
+                  <span>Total</span>
+                </div>
+                <div class="rgp-status-val">${nrgpTotal}</div>
+                <div class="rgp-status-meta">All NRGP passes</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
               <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>

@@ -1579,7 +1579,7 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
 
 .rgp-status-split {
   display: grid;
-  grid-template-columns: 1fr 1.5px 1fr;
+  grid-template-columns: 1fr 1.5px 1fr 1.5px 1fr;
   align-items: stretch;
   gap: 0;
   padding: 0 22px;
@@ -1630,6 +1630,11 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
   height: 9px;
   border-radius: 50%;
   display: inline-block;
+}
+
+.rgp-status-dot.total {
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
 }
 
 .rgp-status-dot.open {
