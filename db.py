@@ -877,6 +877,9 @@ def get_dashboard_summary() -> dict[str, Any]:
     overdue_rgp = [p for p in rgp_passes if p["effective_status"] == "Overdue"]
     returned_rgp = [p for p in rgp_passes if p["effective_status"] == "Returned"]
 
+    open_nrgp = [p for p in nrgp_passes if int(p.get("tracking_stage") or 1) < 4]
+    closed_nrgp = [p for p in nrgp_passes if int(p.get("tracking_stage") or 1) >= 4]
+
     pending_value = round(sum(p["pending_value"] for p in open_rgp), 2)
     total_outward_value = round(sum(p["total_value"] for p in all_passes if p["effective_status"] != "Cancelled"), 2)
     this_month_count = sum(1 for p in all_passes if (p.get("issue_date") or "").startswith(month_prefix))
@@ -924,6 +927,8 @@ def get_dashboard_summary() -> dict[str, Any]:
             "pending_rgp_count": len(open_rgp),
             "overdue_rgp_count": len(overdue_rgp),
             "returned_rgp_count": len(returned_rgp),
+            "nrgp_open_count": len(open_nrgp),
+            "nrgp_closed_count": len(closed_nrgp),
             "pending_value": pending_value,
             "total_outward_value": total_outward_value,
             "this_month_count": this_month_count,

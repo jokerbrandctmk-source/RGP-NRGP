@@ -468,41 +468,71 @@ async function loadDashboard() {
 
     const rgpStatusWrap = document.getElementById("rgpStatusCardWrap");
     if (rgpStatusWrap) {
+      const nrgpOpen = k.nrgp_open_count ?? 0;
+      const nrgpClosed = k.nrgp_closed_count ?? 0;
       rgpStatusWrap.innerHTML = `
-        <div class="card rgp-status-card">
-          <div class="card-head rgp-status-head">
-            <div>
-              <h2 class="card-title">RGP Status</h2>
-              <p class="card-desc">Open and closed returnable gate passes</p>
+        <div class="status-pair-grid">
+          <div class="card rgp-status-card">
+            <div class="card-head rgp-status-head">
+              <div>
+                <h2 class="card-title">RGP Status</h2>
+                <p class="card-desc">Open and closed returnable gate passes</p>
+              </div>
+            </div>
+            <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot open"></span>
+                  <span>Open</span>
+                </div>
+                <div class="rgp-status-val">${k.pending_rgp_count}</div>
+                <div class="rgp-status-meta">${k.overdue_rgp_count > 0 ? `${k.overdue_rgp_count} overdue` : "Pending inward return"}</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='Returned';document.getElementById('passStatusFilter').value='Returned';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot close"></span>
+                  <span>Close</span>
+                </div>
+                <div class="rgp-status-val">${k.returned_rgp_count}</div>
+                <div class="rgp-status-meta">Returned &amp; closed</div>
+              </button>
             </div>
           </div>
-          <div class="rgp-status-split">
-            <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
-              <div class="rgp-status-label">
-                <span class="rgp-status-dot open"></span>
-                <span>Open</span>
+
+          <div class="card rgp-status-card">
+            <div class="card-head rgp-status-head">
+              <div>
+                <h2 class="card-title">NRGP Status</h2>
+                <p class="card-desc">Open and closed non-returnable gate passes</p>
               </div>
-              <div class="rgp-status-val">${k.pending_rgp_count}</div>
-              <div class="rgp-status-meta">${k.overdue_rgp_count > 0 ? `${k.overdue_rgp_count} overdue` : "Pending inward return"}</div>
-            </button>
-            <div class="rgp-status-divider" aria-hidden="true"></div>
-            <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='Returned';document.getElementById('passStatusFilter').value='Returned';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
-              <div class="rgp-status-label">
-                <span class="rgp-status-dot close"></span>
-                <span>Close</span>
-              </div>
-              <div class="rgp-status-val">${k.returned_rgp_count}</div>
-              <div class="rgp-status-meta">Returned &amp; closed</div>
-            </button>
+            </div>
+            <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot open"></span>
+                  <span>Open</span>
+                </div>
+                <div class="rgp-status-val">${nrgpOpen}</div>
+                <div class="rgp-status-meta">In dispatch process</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='Dispatched';document.getElementById('passStatusFilter').value='Dispatched';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot close"></span>
+                  <span>Close</span>
+                </div>
+                <div class="rgp-status-val">${nrgpClosed}</div>
+                <div class="rgp-status-meta">Dispatched &amp; closed</div>
+              </button>
+            </div>
           </div>
         </div>
       `;
     }
 
     renderMonthlyChart(trend);
-    renderStatusBreakdown(data.status_counts || {}, k.total_passes);
     renderPendingDashboardTable(data.pending_list || []);
-    renderRecentDashboardTable(data.recent_passes || []);
     renderAuditLogs(data.audit_logs || []);
   } catch (err) {
     showToast(err.message, true);
