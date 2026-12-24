@@ -446,8 +446,8 @@ async function loadDashboard() {
         <div class="kpi-spark">${buildSparklineSvg(rgpSeries, false, "r")}</div>
         <div class="kpi-foot">
           ${k.overdue_rgp_count > 0
-            ? `<span class="delta-pill delta-bad">&darr; ${k.overdue_rgp_count} Overdue</span>`
-            : `<span class="delta-pill delta-good">On schedule</span>`}
+        ? `<span class="delta-pill delta-bad">&darr; ${k.overdue_rgp_count} Overdue</span>`
+        : `<span class="delta-pill delta-good">On schedule</span>`}
           <span>${k.returned_rgp_count} closed</span>
         </div>
       </div>
@@ -465,6 +465,39 @@ async function loadDashboard() {
         </div>
       </div>
     `;
+
+    const rgpStatusWrap = document.getElementById("rgpStatusCardWrap");
+    if (rgpStatusWrap) {
+      rgpStatusWrap.innerHTML = `
+        <div class="card rgp-status-card">
+          <div class="card-head rgp-status-head">
+            <div>
+              <h2 class="card-title">RGP Status</h2>
+              <p class="card-desc">Open and closed returnable gate passes</p>
+            </div>
+          </div>
+          <div class="rgp-status-split">
+            <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <div class="rgp-status-label">
+                <span class="rgp-status-dot open"></span>
+                <span>Open</span>
+              </div>
+              <div class="rgp-status-val">${k.pending_rgp_count}</div>
+              <div class="rgp-status-meta">${k.overdue_rgp_count > 0 ? `${k.overdue_rgp_count} overdue` : "Pending inward return"}</div>
+            </button>
+            <div class="rgp-status-divider" aria-hidden="true"></div>
+            <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='Returned';document.getElementById('passStatusFilter').value='Returned';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <div class="rgp-status-label">
+                <span class="rgp-status-dot close"></span>
+                <span>Close</span>
+              </div>
+              <div class="rgp-status-val">${k.returned_rgp_count}</div>
+              <div class="rgp-status-meta">Returned &amp; closed</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
 
     renderMonthlyChart(trend);
     renderStatusBreakdown(data.status_counts || {}, k.total_passes);
@@ -686,9 +719,9 @@ async function loadPassesRegister() {
         </thead>
         <tbody>
           ${rows
-            .map((r) => {
-              const canReturn = r.pass_type === "RGP" && r.effective_status !== "Returned" && r.effective_status !== "Cancelled";
-              return `
+        .map((r) => {
+          const canReturn = r.pass_type === "RGP" && r.effective_status !== "Returned" && r.effective_status !== "Cancelled";
+          return `
               <tr>
                 <td class="mono">
                   <a href="#" onclick="openViewModal(${r.id});return false;" style="color:inherit;font-weight:650;text-decoration:none;">${esc(r.pass_no)}</a>
@@ -721,8 +754,8 @@ async function loadPassesRegister() {
                   </div>
                 </td>
               </tr>`;
-            })
-            .join("")}
+        })
+        .join("")}
         </tbody>
       </table>
     `;
@@ -1081,8 +1114,8 @@ window.openViewModal = async function (id) {
           <thead><tr><th>Date</th><th>Item</th><th class="num">Qty Returned</th><th>Challan</th><th>Received By</th><th>Remarks</th></tr></thead>
           <tbody>
             ${gp.return_logs
-              .map(
-                (l) => `<tr>
+        .map(
+          (l) => `<tr>
                 <td class="mono">${esc(l.return_date)}</td>
                 <td>${esc(l.item_name)}</td>
                 <td class="num">${fmtQty(l.returned_qty)} ${esc(l.unit)}</td>
@@ -1090,8 +1123,8 @@ window.openViewModal = async function (id) {
                 <td>${esc(l.received_by || "-")}</td>
                 <td>${esc(l.remarks || "-")}</td>
               </tr>`
-              )
-              .join("")}
+        )
+        .join("")}
           </tbody>
         </table>
       </div>`
@@ -1143,9 +1176,9 @@ window.openViewModal = async function (id) {
           </thead>
           <tbody>
             ${(gp.items || [])
-              .map((it, idx) => {
-                const pend = Math.max(0, Number(it.qty) - Number(it.returned_qty));
-                return `
+        .map((it, idx) => {
+          const pend = Math.max(0, Number(it.qty) - Number(it.returned_qty));
+          return `
                 <tr>
                   <td>${idx + 1}</td>
                   <td class="mono">${esc(it.item_code || "-")}</td>
@@ -1156,8 +1189,8 @@ window.openViewModal = async function (id) {
                   <td class="num"><strong>${fmtMoney(it.amount)}</strong></td>
                   ${gp.pass_type === "RGP" ? `<td class="num">${fmtQty(it.returned_qty)}</td><td class="num"><strong>${fmtQty(pend)}</strong></td>` : ""}
                 </tr>`;
-              })
-              .join("")}
+        })
+        .join("")}
           </tbody>
         </table>
       </div>
@@ -1215,8 +1248,8 @@ async function loadReports() {
         ? `<table class="erp-table">
             <thead><tr><th>Pass No</th><th>Type</th><th>Date</th><th>Party</th><th>Item</th><th>Unit</th><th class="num">Qty</th><th class="num">Ret.</th><th class="num">Pend.</th><th class="num">Amount</th></tr></thead>
             <tbody>${items
-              .map(
-                (it) => `<tr>
+          .map(
+            (it) => `<tr>
                 <td class="mono">${esc(it.pass_no)}</td>
                 <td>${typeBadge(it.pass_type)}</td>
                 <td class="mono">${esc(it.issue_date)}</td>
@@ -1228,8 +1261,8 @@ async function loadReports() {
                 <td class="num">${fmtQty(it.pending_qty)}</td>
                 <td class="num">${fmtMoney(it.amount)}</td>
               </tr>`
-              )
-              .join("")}</tbody></table>`
+          )
+          .join("")}</tbody></table>`
         : `<div class="empty-state">No item records match these filters.</div>`;
     } else if (state.reportView === "parties") {
       const parties = data.parties || [];
@@ -1237,8 +1270,8 @@ async function loadReports() {
         ? `<table class="erp-table">
             <thead><tr><th>Party Name</th><th>GSTIN</th><th class="num">Total Passes</th><th class="num">RGP</th><th class="num">NRGP</th><th class="num">Pending RGP</th><th class="num">Total Value</th><th class="num">Pending Value</th></tr></thead>
             <tbody>${parties
-              .map(
-                (pt) => `<tr>
+          .map(
+            (pt) => `<tr>
                 <td class="cell-main">${esc(pt.party_name)}</td>
                 <td class="mono">${esc(pt.party_gstin || "-")}</td>
                 <td class="num">${pt.total_passes}</td>
@@ -1248,8 +1281,8 @@ async function loadReports() {
                 <td class="num">${fmtMoney(pt.total_value)}</td>
                 <td class="num">${fmtMoney(pt.pending_value)}</td>
               </tr>`
-              )
-              .join("")}</tbody></table>`
+          )
+          .join("")}</tbody></table>`
         : `<div class="empty-state">No party records match these filters.</div>`;
     } else {
       const passes = data.passes || [];
@@ -1257,8 +1290,8 @@ async function loadReports() {
         ? `<table class="erp-table">
             <thead><tr><th>Pass No</th><th>Type</th><th>Issue Date</th><th>Exp. Return</th><th>Party</th><th>Dept</th><th class="num">Qty</th><th class="num">Pend.</th><th class="num">Value</th><th>Status</th></tr></thead>
             <tbody>${passes
-              .map(
-                (p) => `<tr>
+          .map(
+            (p) => `<tr>
                 <td class="mono">${esc(p.pass_no)}</td>
                 <td>${typeBadge(p.pass_type)}</td>
                 <td class="mono">${esc(p.issue_date)}</td>
@@ -1270,8 +1303,8 @@ async function loadReports() {
                 <td class="num">${fmtMoney(p.total_value)}</td>
                 <td>${statusBadge(p.effective_status, p.overdue_days)}</td>
               </tr>`
-              )
-              .join("")}</tbody></table>`
+          )
+          .join("")}</tbody></table>`
         : `<div class="empty-state">No gate passes match these filters.</div>`;
     }
   } catch (err) {
@@ -1305,8 +1338,8 @@ async function loadParties() {
         </thead>
         <tbody>
           ${state.parties
-            .map(
-              (p) => `
+        .map(
+          (p) => `
             <tr>
               <td><div class="cell-main">${esc(p.name)}</div><div class="cell-sub">${esc(p.address || "-")}</div></td>
               <td><span class="badge">${esc(p.party_type)}</span></td>
@@ -1321,8 +1354,8 @@ async function loadParties() {
                 </div>
               </td>
             </tr>`
-            )
-            .join("")}
+        )
+        .join("")}
         </tbody>
       </table>
     `;
