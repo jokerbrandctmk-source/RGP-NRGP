@@ -1554,21 +1554,52 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
 
 .toast-container { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 90; }
 
-/* RGP & NRGP Status Split Cards (Open | Close) */
+/* 3D RGP & NRGP Status Split Cards (Total | Open | Close) */
 .status-pair-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
+  perspective: 1200px;
 }
 
 .rgp-status-card {
-  padding-bottom: 18px;
+  padding-bottom: 22px;
+  background: linear-gradient(160deg, #ffffff 0%, #f4f7fb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 28px -12px rgba(15, 23, 42, 0.16),
+    0 6px 12px -6px rgba(15, 23, 42, 0.08),
+    0 4px 0 rgba(203, 213, 225, 0.65),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 6px rgba(15, 23, 42, 0.04);
+  transform: translateY(0);
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+
+.rgp-status-card:hover {
+  transform: translateY(-5px);
+  box-shadow:
+    0 24px 40px -14px rgba(15, 23, 42, 0.22),
+    0 10px 18px -8px rgba(15, 23, 42, 0.12),
+    0 6px 0 rgba(186, 198, 214, 0.8),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
 }
 
 .rgp-status-head {
-  padding-bottom: 10px;
+  padding: 20px 22px 12px;
   justify-content: center;
   text-align: center;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  margin-bottom: 14px;
+}
+
+.rgp-status-head .card-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #0f172a;
 }
 
 @media (max-width: 820px) {
@@ -1581,37 +1612,74 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
   display: grid;
   grid-template-columns: 1fr 1.5px 1fr 1.5px 1fr;
   align-items: stretch;
-  gap: 0;
-  padding: 0 22px;
+  gap: 8px;
+  padding: 0 18px;
 }
 
 .rgp-status-divider {
   width: 1.5px;
-  background: var(--line-2);
+  background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.16) 20%, rgba(15, 23, 42, 0.16) 80%, transparent 100%);
   border-radius: 99px;
-  margin: 4px 0;
+  margin: 6px 0;
 }
 
 .rgp-status-item {
-  background: transparent;
-  border: 1px solid transparent;
+  background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 16px;
-  padding: 14px 20px;
+  padding: 16px 14px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
   font: inherit;
-  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+  box-shadow:
+    0 6px 14px -8px rgba(15, 23, 42, 0.18),
+    0 3px 0 rgba(203, 213, 225, 0.72),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
 }
 
 .rgp-status-item:hover {
-  background: var(--field);
-  border-color: var(--rim);
-  transform: translateY(-2px);
+  background: linear-gradient(165deg, #ffffff 0%, #e9eff7 100%);
+  transform: translateY(-3px);
+  box-shadow:
+    0 12px 22px -8px rgba(15, 23, 42, 0.24),
+    0 4px 0 rgba(148, 163, 184, 0.68),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+}
+
+.rgp-status-item:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 2px 6px -2px rgba(15, 23, 42, 0.18),
+    0 1px 0 rgba(203, 213, 225, 0.72),
+    inset 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="dark"] .rgp-status-card {
+  background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 16px 32px -12px rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(15, 23, 42, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .rgp-status-head .card-title {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] .rgp-status-item {
+  background: linear-gradient(165deg, #273549 0%, #172032 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 8px 16px -8px rgba(0, 0, 0, 0.5),
+    0 3px 0 rgba(15, 23, 42, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .rgp-status-label {
