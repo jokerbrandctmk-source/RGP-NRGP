@@ -551,9 +551,6 @@ async function loadDashboard() {
       `;
     }
 
-    renderMonthlyChart(trend);
-    renderPendingDashboardTable(data.pending_list || []);
-    renderAuditLogs(data.audit_logs || []);
   } catch (err) {
     showToast(err.message, true);
   }

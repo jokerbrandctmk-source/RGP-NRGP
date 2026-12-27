@@ -55,14 +55,14 @@ def _active_logo_path() -> Path:
 
 
 def _draw_watermark(page: pymupdf.Page) -> None:
-    """Draw a soft centered IMET logo watermark behind page content."""
+    """Draw a soft diagonal (tilted) centered IMET logo watermark behind page content."""
     if not WATERMARK_PATH.is_file():
         return
     pw, ph = page.rect.width, page.rect.height
-    wm_w = min(pw * 0.62, 420.0)
-    wm_h = wm_w * (292.0 / 855.0)
+    wm_w = min(pw * 0.78, 520.0)
+    wm_h = min(ph * 0.72, 520.0)
     x0 = (pw - wm_w) / 2.0
-    y0 = (ph - wm_h) / 2.0 + 18.0
+    y0 = (ph - wm_h) / 2.0
     page.insert_image(
         pymupdf.Rect(x0, y0, x0 + wm_w, y0 + wm_h),
         filename=str(WATERMARK_PATH),
