@@ -1643,12 +1643,12 @@ function initEvents() {
   // Quick exports from topbar
   document.getElementById("quickExcelBtn").addEventListener("click", () => {
     const f = state.activeTab === "reports" ? state.reportFilters : state.passFilters;
-    window.location.href = `/api/export/excel?${buildFilterQS(f)}`;
+    window.location.href = `/api/export/excel?${buildFilterQS(f, { t: Date.now() })}`;
   });
   document.getElementById("quickPdfBtn").addEventListener("click", () => {
     const f = state.activeTab === "reports" ? state.reportFilters : state.passFilters;
     const view = state.activeTab === "reports" ? state.reportView : "register";
-    window.location.href = `/api/export/pdf?${buildFilterQS(f, { view })}`;
+    window.location.href = `/api/export/pdf?${buildFilterQS(f, { view, t: Date.now() })}`;
   });
 
   // Register filters
@@ -1686,10 +1686,10 @@ function initEvents() {
     loadPassesRegister();
   });
   document.getElementById("registerExcelBtn").addEventListener("click", () => {
-    window.location.href = `/api/export/excel?${buildFilterQS(state.passFilters)}`;
+    window.location.href = `/api/export/excel?${buildFilterQS(state.passFilters, { t: Date.now() })}`;
   });
   document.getElementById("registerPdfBtn").addEventListener("click", () => {
-    window.location.href = `/api/export/pdf?${buildFilterQS(state.passFilters, { view: "register" })}`;
+    window.location.href = `/api/export/pdf?${buildFilterQS(state.passFilters, { view: "register", t: Date.now() })}`;
   });
 
   // Report filters
@@ -1715,10 +1715,10 @@ function initEvents() {
     loadReports();
   });
   document.getElementById("repDownloadExcelBtn").addEventListener("click", () => {
-    window.location.href = `/api/export/excel?${buildFilterQS(state.reportFilters)}`;
+    window.location.href = `/api/export/excel?${buildFilterQS(state.reportFilters, { t: Date.now() })}`;
   });
   document.getElementById("repDownloadPdfBtn").addEventListener("click", () => {
-    window.location.href = `/api/export/pdf?${buildFilterQS(state.reportFilters, { view: state.reportView })}`;
+    window.location.href = `/api/export/pdf?${buildFilterQS(state.reportFilters, { view: state.reportView, t: Date.now() })}`;
   });
 
   // Pass Form events
