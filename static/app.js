@@ -812,13 +812,101 @@ async function loadPassesRegister() {
 }
 
 // ---------------- Create / Edit Gate Pass ----------------
+const INDIAN_STATES = [
+  ["Jammu and Kashmir", "01"],
+  ["Himachal Pradesh", "02"],
+  ["Punjab", "03"],
+  ["Chandigarh", "04"],
+  ["Uttarakhand", "05"],
+  ["Haryana", "06"],
+  ["Delhi", "07"],
+  ["Rajasthan", "08"],
+  ["Uttar Pradesh", "09"],
+  ["Bihar", "10"],
+  ["Sikkim", "11"],
+  ["Arunachal Pradesh", "12"],
+  ["Nagaland", "13"],
+  ["Manipur", "14"],
+  ["Mizoram", "15"],
+  ["Tripura", "16"],
+  ["Meghalaya", "17"],
+  ["Assam", "18"],
+  ["West Bengal", "19"],
+  ["Jharkhand", "20"],
+  ["Odisha", "21"],
+  ["Chhattisgarh", "22"],
+  ["Madhya Pradesh", "23"],
+  ["Gujarat", "24"],
+  ["Dadra and Nagar Haveli and Daman and Diu", "26"],
+  ["Maharashtra", "27"],
+  ["Karnataka", "29"],
+  ["Goa", "30"],
+  ["Lakshadweep", "31"],
+  ["Kerala", "32"],
+  ["Tamil Nadu", "33"],
+  ["Puducherry", "34"],
+  ["Andaman and Nicobar Islands", "35"],
+  ["Telangana", "36"],
+  ["Andhra Pradesh", "37"],
+  ["Ladakh", "38"],
+];
+
+function populateStateOptions() {
+  const sel = document.getElementById("fPartyStateName");
+  if (!sel || sel.options.length > 2) return;
+  sel.innerHTML =
+    `<option value="">-- Select State --</option>` +
+    INDIAN_STATES.map(([name, code]) => `<option value="${esc(name)}" data-code="${code}">${esc(name)}</option>`).join("");
+}
+
+function syncStateCodeFromName() {
+  const sel = document.getElementById("fPartyStateName");
+  const codeInp = document.getElementById("fPartyStateCode");
+  if (!sel || !codeInp) return;
+  const match = INDIAN_STATES.find(([name]) => name.toLowerCase() === String(sel.value || "").trim().toLowerCase());
+  codeInp.value = match ? match[1] : "";
+}
+
+function syncStateFromGstin(gstin) {
+  const code = String(gstin || "").trim().slice(0, 2);
+  if (!/^\d{2}$/.test(code)) return;
+  const match = INDIAN_STATES.find(([, c]) => c === code);
+  const sel = document.getElementById("fPartyStateName");
+  const codeInp = document.getElementById("fPartyStateCode");
+  if (match && sel && codeInp) {
+    sel.value = match[0];
+    codeInp.value = match[1];
+  }
+}
+
+function applyPartyFields(party) {
+  document.getElementById("fPartyId").value = party.id;
+  document.getElementById("fPartyName").value = party.name || "";
+  document.getElementById("fPartyAddress").value = party.address || "";
+  document.getElementById("fPartyGstin").value = party.gstin || "";
+  document.getElementById("fPartyEmail").value = party.email || "";
+  document.getElementById("fPartyKindAttend").value = party.contact_person || "";
+  document.getElementById("fPartyPhone").value = party.phone || "";
+  populateStateOptions();
+  syncStateFromGstin(party.gstin || "");
+  document.getElementById("fSaveParty").checked = false;
+}
+
 async function refreshPartiesCache() {
+  populateStateOptions();
   const res = await api("/api/parties");
   state.parties = res.parties || [];
   const dl = document.getElementById("partnerOptionsList");
   if (dl) {
     dl.innerHTML = state.parties
-      .map((p) => `<option value="${esc(p.name)}">${esc(p.party_type || "Partner")}</option>`)
+      .map((p) => `<option value="${esc(p.name)}">${esc(p.gstin || p.party_type || "Partner")}</option>`)
+      .join("");
+  }
+  const gstDl = document.getElementById("partnerGstinList");
+  if (gstDl) {
+    gstDl.innerHTML = state.parties
+      .filter((p) => (p.gstin || "").trim())
+      .map((p) => `<option value="${esc(p.gstin)}">${esc(p.name)}</option>`)
       .join("");
   }
 }
@@ -1252,7 +1340,7 @@ window.openViewModal = async function (id) {
 };
 
 window.downloadChallanPdf = function (id) {
-  window.location.href = `/api/passes/${id}/pdf`;
+  window.location.href = `/api/passes/${id}/pdf?t=${Date.now()}`;
 };
 
 window.confirmDeletePass = function (id, passNo) {
@@ -1630,19 +1718,33 @@ function initEvents() {
       const typed = partnerNameInp.value.trim().toLowerCase();
       const party = state.parties.find((p) => String(p.name || "").trim().toLowerCase() === typed);
       if (party) {
-        document.getElementById("fPartyId").value = party.id;
-        document.getElementById("fPartyAddress").value = party.address || "";
-        document.getElementById("fPartyGstin").value = party.gstin || "";
-        document.getElementById("fPartyEmail").value = party.email || "";
-        document.getElementById("fPartyKindAttend").value = party.contact_person || "";
-        document.getElementById("fPartyPhone").value = party.phone || "";
-        document.getElementById("fSaveParty").checked = false;
+        applyPartyFields(party);
       } else {
         document.getElementById("fPartyId").value = "";
       }
     };
     partnerNameInp.addEventListener("change", syncPartnerFromList);
     partnerNameInp.addEventListener("input", syncPartnerFromList);
+  }
+
+  const partnerGstinInp = document.getElementById("fPartyGstin");
+  if (partnerGstinInp) {
+    const syncPartnerFromGstin = () => {
+      const typedGst = partnerGstinInp.value.trim().toUpperCase();
+      const party = state.parties.find((p) => String(p.gstin || "").trim().toUpperCase() === typedGst && typedGst.length >= 6);
+      if (party) {
+        applyPartyFields(party);
+      } else if (typedGst.length >= 2) {
+        syncStateFromGstin(typedGst);
+      }
+    };
+    partnerGstinInp.addEventListener("change", syncPartnerFromGstin);
+    partnerGstinInp.addEventListener("input", syncPartnerFromGstin);
+  }
+
+  const stateNameSel = document.getElementById("fPartyStateName");
+  if (stateNameSel) {
+    stateNameSel.addEventListener("change", syncStateCodeFromName);
   }
   document.getElementById("addItemRowBtn").addEventListener("click", () => {
     state.formItems.push({ item_code: "", item_name: "", hsn_sac: "", unit: "PCS", qty: 1, rate: 0, remarks: "" });
@@ -1807,6 +1909,7 @@ function highlightRequiredStars() {
 }
 
 (async function boot() {
+  populateStateOptions();
   highlightRequiredStars();
   initEvents();
   await loadSettings();

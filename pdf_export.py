@@ -202,8 +202,8 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
 
     # Items Table Columns (exact sum = 535pt = usable_w)
     cols = [
-        ("#", 22, "L"),
-        ("Code", 52, "L"),
+        ("Sr.", 24, "L"),
+        ("Code", 50, "L"),
         ("Item Description", 172, "L"),
         ("HSN", 42, "L"),
         ("Qty", 40, "R"),

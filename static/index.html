@@ -371,7 +371,8 @@
           </div>
           <div class="field">
             <label for="fPartyGstin">GST No. *</label>
-            <input type="text" id="fPartyGstin" required placeholder="GSTIN number" />
+            <input type="text" id="fPartyGstin" list="partnerGstinList" required placeholder="Select or type GSTIN..." autocomplete="off" />
+            <datalist id="partnerGstinList"></datalist>
           </div>
           <div class="field">
             <label for="fPartyEmail">E-mail *</label>
@@ -385,13 +386,15 @@
             <label for="fPartyPhone">Contact No. *</label>
             <input type="text" id="fPartyPhone" required placeholder="Mobile / phone number" />
           </div>
-          <div class="field col-span-2">
+          <div class="field">
             <label for="fPartyStateName">State Name *</label>
-            <input type="text" id="fPartyStateName" required placeholder="e.g. Haryana, Delhi, Maharashtra" />
+            <select id="fPartyStateName" required>
+              <option value="">-- Select State --</option>
+            </select>
           </div>
-          <div class="field col-span-2">
+          <div class="field">
             <label for="fPartyStateCode">State Code *</label>
-            <input type="text" id="fPartyStateCode" required placeholder="e.g. 06, 07, 27" />
+            <input type="text" id="fPartyStateCode" required placeholder="Auto" maxlength="2" />
           </div>
         </div>
         <label class="checkbox-inline" id="savePartyCheckWrap">
