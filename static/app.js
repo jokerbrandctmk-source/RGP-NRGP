@@ -167,6 +167,9 @@ function buildSparklineSvg(values, isDeep = false, idSuffix = "1") {
     t: ["#7c3aed", "rgba(124,58,237,0.22)"],
     r: ["#d97706", "rgba(217,119,6,0.24)"],
     v: ["#16a34a", "rgba(22,163,74,0.22)"],
+    st_blue: ["#2563eb", "rgba(37,99,235,0.24)"],
+    st_red: ["#dc2626", "rgba(220,38,38,0.24)"],
+    st_green: ["#16a34a", "rgba(22,163,74,0.24)"],
   };
   const [strokeColor, stopTop] = palette[idSuffix] || ["#2563eb", "rgba(37,99,235,0.22)"];
   const gradId = `sparkGrad-${idSuffix}`;
@@ -472,6 +475,10 @@ async function loadDashboard() {
       const nrgpOpen = k.nrgp_open_count ?? 0;
       const nrgpClosed = k.nrgp_closed_count ?? 0;
       const nrgpTotal = k.nrgp_count ?? (Number(nrgpOpen) + Number(nrgpClosed));
+      const rgpOpenWave = [1, 2, 1, 3, Math.max(1, k.pending_rgp_count - 1), k.pending_rgp_count];
+      const rgpCloseWave = [0, 1, 1, 2, Math.max(1, k.returned_rgp_count - 1), k.returned_rgp_count];
+      const nrgpOpenWave = [1, 1, 2, 1, Math.max(1, nrgpOpen), nrgpOpen];
+      const nrgpCloseWave = [0, 1, 2, 2, Math.max(1, nrgpClosed - 1), nrgpClosed];
       rgpStatusWrap.innerHTML = `
         <div class="status-pair-grid">
           <div class="card rgp-status-card">
@@ -488,6 +495,7 @@ async function loadDashboard() {
                   <span>Total</span>
                 </div>
                 <div class="rgp-status-val">${rgpTotal}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(rgpSeries, false, "st_blue")}</div>
                 <div class="rgp-status-meta">All RGP passes</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
@@ -497,6 +505,7 @@ async function loadDashboard() {
                   <span>Open</span>
                 </div>
                 <div class="rgp-status-val">${k.pending_rgp_count}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(rgpOpenWave, false, "st_red")}</div>
                 <div class="rgp-status-meta">${k.overdue_rgp_count > 0 ? `${k.overdue_rgp_count} overdue` : "Pending inward return"}</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
@@ -506,6 +515,7 @@ async function loadDashboard() {
                   <span>Close</span>
                 </div>
                 <div class="rgp-status-val">${k.returned_rgp_count}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(rgpCloseWave, false, "st_green")}</div>
                 <div class="rgp-status-meta">Returned &amp; closed</div>
               </button>
             </div>
@@ -525,6 +535,7 @@ async function loadDashboard() {
                   <span>Total</span>
                 </div>
                 <div class="rgp-status-val">${nrgpTotal}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(nrgpSeries, false, "st_blue")}</div>
                 <div class="rgp-status-meta">All NRGP passes</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
@@ -534,6 +545,7 @@ async function loadDashboard() {
                   <span>Open</span>
                 </div>
                 <div class="rgp-status-val">${nrgpOpen}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(nrgpOpenWave, false, "st_red")}</div>
                 <div class="rgp-status-meta">In dispatch process</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
@@ -543,6 +555,7 @@ async function loadDashboard() {
                   <span>Close</span>
                 </div>
                 <div class="rgp-status-val">${nrgpClosed}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(nrgpCloseWave, false, "st_green")}</div>
                 <div class="rgp-status-meta">Dispatched &amp; closed</div>
               </button>
             </div>
