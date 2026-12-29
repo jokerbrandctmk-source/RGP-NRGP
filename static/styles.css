@@ -1745,6 +1745,159 @@ html[data-theme="dark"] .rgp-status-item {
 .toast { background: var(--sage); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow-modal); animation: modalPopIn 0.25s var(--ease); }
 .toast.error { background: var(--bad); }
 
+/* Report Generate Dropdown Menu */
+.report-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.report-dropdown-trigger {
+  gap: 7px;
+}
+
+.report-caret {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s var(--ease);
+}
+
+.report-dropdown.open .report-caret {
+  transform: rotate(180deg);
+}
+
+.report-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.1);
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 60;
+}
+
+.report-dropdown.open .report-dropdown-menu {
+  display: flex;
+  animation: modalPopIn 0.18s var(--ease);
+}
+
+.report-dropdown-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 9px 11px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.report-dropdown-item:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.rd-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.rd-badge.excel {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.rd-badge.pdf {
+  background: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+}
+
+.report-dropdown-item:hover .rd-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .report-dropdown-menu {
+  background: #1e293b;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .report-dropdown-item {
+  color: #f8fafc;
+}
+
+/* Document Scan (OCR Auto-Fill) Bar */
+.doc-scan-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.doc-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px dashed rgba(37, 99, 235, 0.55) !important;
+  color: #1d4ed8 !important;
+  background: rgba(37, 99, 235, 0.06) !important;
+  font-weight: 700 !important;
+}
+
+.doc-scan-btn:hover {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  border-style: solid !important;
+}
+
+.doc-scan-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.doc-scan-status {
+  margin: -4px 0 14px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: rgba(37, 99, 235, 0.07);
+  color: #1e3a8a;
+}
+
+.doc-scan-status.success {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+  color: #166534;
+}
+
+.doc-scan-status.error {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
+  color: #991b1b;
+}
+
 @media (max-width: 1120px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2-1, .grid-1-1 { grid-template-columns: 1fr; }

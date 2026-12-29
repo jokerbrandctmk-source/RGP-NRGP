@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <!-- Sidebar Navigation -->
@@ -19,13 +21,21 @@
         </div>
         <div class="side-utils">
           <button class="side-util-btn" id="sideSearchBtn" title="Quick Search" aria-label="Quick Search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
           </button>
           <button class="side-util-btn" id="themeToggleBtn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
           </button>
           <button class="side-util-btn" id="sideBellBtn" title="Pending RGP Returns" aria-label="Pending RGP Returns">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
             <span class="bell-dot" id="sideBellBadge">0</span>
           </button>
         </div>
@@ -40,24 +50,47 @@
 
       <nav class="nav-list" aria-label="Main Navigation">
         <button class="nav-item active" data-tab="dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
           <span>Dashboard</span>
         </button>
         <button class="nav-item" data-tab="passes">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
           <span>Gate Passes</span>
           <span class="nav-badge" id="navPendingBadge">0</span>
         </button>
         <button class="nav-item" data-tab="reports">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
           <span>Reports &amp; Export</span>
         </button>
         <button class="nav-item" data-tab="parties">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
           <span>Parties / Vendors</span>
         </button>
         <button class="nav-item" data-tab="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
           <span>Settings &amp; Backup</span>
         </button>
       </nav>
@@ -69,19 +102,39 @@
       <header class="phead">
         <div>
           <h1 class="page-title" id="pageTitle">Dashboard</h1>
-          <p class="page-subtitle" id="pageSubtitle">Real-time overview of returnable &amp; non-returnable material movement</p>
+          <p class="page-subtitle" id="pageSubtitle">Real-time overview of returnable &amp; non-returnable material
+            movement</p>
         </div>
         <div class="topbar-actions">
-          <button class="btn btn-secondary btn-caps" id="quickExcelBtn" title="Download Excel Workbook">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Excel</span>
-          </button>
-          <button class="btn btn-secondary btn-caps" id="quickPdfBtn" title="Download PDF Report">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <span>PDF</span>
-          </button>
+          <div class="report-dropdown" data-report-menu>
+            <button type="button" class="btn btn-secondary btn-caps report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <polyline points="9 15 12 18 15 15" />
+              </svg>
+              <span>Report Generate</span>
+              <svg class="report-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div class="report-dropdown-menu" role="menu">
+              <button type="button" class="report-dropdown-item" id="quickExcelBtn" role="menuitem" title="Download Excel Workbook">
+                <span class="rd-badge excel">XLS</span>
+                <span>Excel (.xlsx)</span>
+              </button>
+              <button type="button" class="report-dropdown-item" id="quickPdfBtn" role="menuitem" title="Download PDF Report">
+                <span class="rd-badge pdf">PDF</span>
+                <span>PDF Report</span>
+              </button>
+            </div>
+          </div>
           <button class="btn btn-deep btn-caps" id="newPassBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
             <span>New Gate Pass</span>
           </button>
         </div>
@@ -106,7 +159,10 @@
               </div>
               <div class="filter-inputs">
                 <div class="search-box">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
                   <input type="text" id="passSearchInput" placeholder="Search pass no, party, item, vehicle..." />
                 </div>
                 <select id="passStatusFilter" class="input-sm">
@@ -133,8 +189,24 @@
                 <p class="card-desc" id="registerCountLabel">Showing 0 records</p>
               </div>
               <div class="inline-actions">
-                <button class="btn btn-secondary btn-sm" id="registerExcelBtn">Download Excel (.xlsx)</button>
-                <button class="btn btn-secondary btn-sm" id="registerPdfBtn">Download PDF</button>
+                <div class="report-dropdown" data-report-menu>
+                  <button type="button" class="btn btn-secondary btn-sm report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+                    <span>Report Generate</span>
+                    <svg class="report-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <div class="report-dropdown-menu" role="menu">
+                    <button type="button" class="report-dropdown-item" id="registerExcelBtn" role="menuitem">
+                      <span class="rd-badge excel">XLS</span>
+                      <span>Download Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" class="report-dropdown-item" id="registerPdfBtn" role="menuitem">
+                      <span class="rd-badge pdf">PDF</span>
+                      <span>Download PDF</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="table-wrap" id="passesRegisterTable"></div>
@@ -179,14 +251,30 @@
                 <p class="card-desc">Download multi-sheet Excel workbook or formatted A4 landscape PDF</p>
               </div>
               <div class="inline-actions">
-                <button class="btn btn-secondary" id="repDownloadExcelBtn">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>Export Excel (.xlsx)</span>
-                </button>
-                <button class="btn btn-primary" id="repDownloadPdfBtn">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  <span>Export PDF Report</span>
-                </button>
+                <div class="report-dropdown" data-report-menu>
+                  <button type="button" class="btn btn-primary report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="12" y1="18" x2="12" y2="12" />
+                      <polyline points="9 15 12 18 15 15" />
+                    </svg>
+                    <span>Report Generate</span>
+                    <svg class="report-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <div class="report-dropdown-menu" role="menu">
+                    <button type="button" class="report-dropdown-item" id="repDownloadExcelBtn" role="menuitem">
+                      <span class="rd-badge excel">XLS</span>
+                      <span>Export Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" class="report-dropdown-item" id="repDownloadPdfBtn" role="menuitem">
+                      <span class="rd-badge pdf">PDF</span>
+                      <span>Export PDF Report</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="table-wrap" id="reportTableWrap"></div>
@@ -203,7 +291,10 @@
               </div>
               <div class="inline-actions">
                 <div class="search-box">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
                   <input type="text" id="partySearchInput" placeholder="Search vendor, GSTIN..." />
                 </div>
                 <button class="btn btn-primary" id="addPartyBtn">+ Add Party</button>
@@ -276,9 +367,11 @@
                 </div>
               </div>
               <div class="backup-box">
-                <p class="muted-text">Download a complete JSON snapshot of all gate passes, line items, return logs, party masters, and settings anytime for safe archiving.</p>
+                <p class="muted-text">Download a complete JSON snapshot of all gate passes, line items, return logs,
+                  party masters, and settings anytime for safe archiving.</p>
                 <button class="btn btn-secondary full-width" id="downloadBackupBtn">Download Full JSON Backup</button>
-                <button class="btn btn-secondary full-width" id="backupExcelBtn">Download Full Excel Archive (.xlsx)</button>
+                <button class="btn btn-secondary full-width" id="backupExcelBtn">Download Full Excel Archive
+                  (.xlsx)</button>
               </div>
             </div>
           </div>
@@ -305,6 +398,16 @@
             <button type="button" class="seg-btn active" data-ftype="RGP">RGP — Returnable Gate Pass</button>
             <button type="button" class="seg-btn" data-ftype="NRGP">NRGP — Non-Returnable Gate Pass</button>
           </div>
+          <div class="doc-scan-bar">
+            <input type="file" id="docScanInput" accept="image/*" capture="environment" hidden />
+            <button type="button" class="btn btn-secondary btn-sm doc-scan-btn" id="docScanBtn" title="Take photo or upload document image to auto-fill fields">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span>Scan Document (Auto-Fill)</span>
+            </button>
+          </div>
           <div class="status-override-wrap" id="editStatusWrap" style="display:none;">
             <label>Status</label>
             <select id="passFormStatus" class="input-sm">
@@ -313,6 +416,7 @@
             </select>
           </div>
         </div>
+        <div class="doc-scan-status" id="docScanStatus" style="display:none;"></div>
 
         <div class="form-grid cols-4">
           <div class="field">
@@ -362,7 +466,8 @@
         <div class="form-grid cols-4">
           <div class="field col-span-2">
             <label for="fPartyName">Partner Name *</label>
-            <input type="text" id="fPartyName" list="partnerOptionsList" required placeholder="Select or type partner name..." autocomplete="off" />
+            <input type="text" id="fPartyName" list="partnerOptionsList" required
+              placeholder="Select or type partner name..." autocomplete="off" />
             <datalist id="partnerOptionsList"></datalist>
           </div>
           <div class="field col-span-2">
@@ -371,7 +476,8 @@
           </div>
           <div class="field">
             <label for="fPartyGstin">GST No. *</label>
-            <input type="text" id="fPartyGstin" list="partnerGstinList" required placeholder="Select or type GSTIN..." autocomplete="off" />
+            <input type="text" id="fPartyGstin" list="partnerGstinList" required placeholder="Select or type GSTIN..."
+              autocomplete="off" />
             <datalist id="partnerGstinList"></datalist>
           </div>
           <div class="field">
@@ -632,4 +738,5 @@
 
   <script src="/app.js"></script>
 </body>
+
 </html>

@@ -420,43 +420,45 @@ async function loadDashboard() {
       const nrgpCount = k.nrgp_count ?? 0;
       const partnerWave = [1, 2, 3, 3, Math.max(1, totalPartners - 1), totalPartners];
       partnerStatusWrap.innerHTML = `
-        <div class="card rgp-status-card partner-status-card">
-          <div class="card-head rgp-status-head">
-            <div>
-              <h2 class="card-title">Partner RGP / NRGP Status</h2>
-              <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
+        <div class="status-pair-grid">
+          <div class="card rgp-status-card partner-status-card">
+            <div class="card-head rgp-status-head">
+              <div>
+                <h2 class="card-title">Partner RGP / NRGP Status</h2>
+                <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
+              </div>
             </div>
-          </div>
-          <div class="rgp-status-split">
-            <button type="button" class="rgp-status-item is-total" onclick="switchTab('parties');">
-              <div class="rgp-status-label">
-                <span class="rgp-status-dot total"></span>
-                <span>Total Partners</span>
-              </div>
-              <div class="rgp-status-val">${totalPartners}</div>
-              <div class="rgp-status-spark">${buildSparklineSvg(partnerWave, false, "st_blue")}</div>
-              <div class="rgp-status-meta">Active vendors &amp; parties</div>
-            </button>
-            <div class="rgp-status-divider" aria-hidden="true"></div>
-            <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
-              <div class="rgp-status-label">
-                <span class="rgp-status-dot open"></span>
-                <span>Partner RGP</span>
-              </div>
-              <div class="rgp-status-val">${rgpCount}</div>
-              <div class="rgp-status-spark">${buildSparklineSvg(rgpSeries, false, "st_red")}</div>
-              <div class="rgp-status-meta">${k.pending_rgp_count} open &bull; ${k.returned_rgp_count} closed</div>
-            </button>
-            <div class="rgp-status-divider" aria-hidden="true"></div>
-            <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
-              <div class="rgp-status-label">
-                <span class="rgp-status-dot close"></span>
-                <span>Partner NRGP</span>
-              </div>
-              <div class="rgp-status-val">${nrgpCount}</div>
-              <div class="rgp-status-spark">${buildSparklineSvg(nrgpSeries, false, "st_green")}</div>
-              <div class="rgp-status-meta">${k.nrgp_open_count ?? 0} open &bull; ${k.nrgp_closed_count ?? 0} closed</div>
-            </button>
+            <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-total" onclick="switchTab('parties');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot total"></span>
+                  <span>Total Partners</span>
+                </div>
+                <div class="rgp-status-val">${totalPartners}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(partnerWave, false, "st_blue")}</div>
+                <div class="rgp-status-meta">Active vendors &amp; parties</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot open"></span>
+                  <span>Partner RGP</span>
+                </div>
+                <div class="rgp-status-val">${rgpCount}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(rgpSeries, false, "st_red")}</div>
+                <div class="rgp-status-meta">${k.pending_rgp_count} open &bull; ${k.returned_rgp_count} closed</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot close"></span>
+                  <span>Partner NRGP</span>
+                </div>
+                <div class="rgp-status-val">${nrgpCount}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(nrgpSeries, false, "st_green")}</div>
+                <div class="rgp-status-meta">${k.nrgp_open_count ?? 0} open &bull; ${k.nrgp_closed_count ?? 0} closed</div>
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -1625,6 +1627,46 @@ function initEvents() {
   document.getElementById("newPassBtn").addEventListener("click", openNewPassModal);
   document.getElementById("addPartyBtn").addEventListener("click", openAddPartyModal);
 
+  // Report Generate dropdown menus
+  const closeAllReportMenus = () => {
+    document.querySelectorAll("[data-report-menu].open").forEach((m) => {
+      m.classList.remove("open");
+      const btn = m.querySelector(".report-dropdown-trigger");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    });
+  };
+  document.querySelectorAll("[data-report-menu]").forEach((menu) => {
+    const trigger = menu.querySelector(".report-dropdown-trigger");
+    if (!trigger) return;
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !menu.classList.contains("open");
+      closeAllReportMenus();
+      if (willOpen) {
+        menu.classList.add("open");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+    });
+    menu.querySelectorAll(".report-dropdown-item").forEach((item) => {
+      item.addEventListener("click", () => closeAllReportMenus());
+    });
+  });
+  document.addEventListener("click", closeAllReportMenus);
+
+  // Document Scan (OCR Auto-Fill)
+  const docScanBtn = document.getElementById("docScanBtn");
+  const docScanInput = document.getElementById("docScanInput");
+  if (docScanBtn && docScanInput) {
+    docScanBtn.addEventListener("click", () => {
+      docScanInput.value = "";
+      docScanInput.click();
+    });
+    docScanInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) scanDocumentImage(file);
+    });
+  }
+
   // Quick exports from topbar
   document.getElementById("quickExcelBtn").addEventListener("click", () => {
     const f = state.activeTab === "reports" ? state.reportFilters : state.passFilters;
@@ -1893,6 +1935,193 @@ function initEvents() {
       else document.documentElement.removeAttribute("data-theme");
       localStorage.setItem("gateflow_theme", next);
     });
+  }
+}
+
+let _tesseractPromise = null;
+function loadTesseractJs() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (_tesseractPromise) return _tesseractPromise;
+  _tesseractPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.async = true;
+    script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error("OCR library failed to initialize")));
+    script.onerror = () => reject(new Error("Could not load OCR scanner. Check internet connection."));
+    document.head.appendChild(script);
+  });
+  return _tesseractPromise;
+}
+
+function normalizeDateToIso(raw) {
+  if (!raw) return "";
+  const s = raw.trim().replace(/\./g, "-").replace(/\//g, "-");
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+function parseScannedDocumentText(rawText) {
+  const text = String(rawText || "").replace(/\r/g, "\n");
+  const cleanLines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const out = {};
+
+  const setIf = (key, val) => {
+    const v = String(val || "").replace(/^[:\-\s.]+/, "").trim();
+    if (v && !out[key]) out[key] = v;
+  };
+
+  // Gate Pass No
+  const passMatch = text.match(/\b((?:RGP|NRGP)[-\s/]*\d{4}[-\s/]*\d{2,6})\b/i);
+  if (passMatch) setIf("pass_no", passMatch[1].replace(/\s+/g, "").toUpperCase());
+
+  // GSTIN (exclude IMET's own GSTIN if another partner GSTIN exists)
+  const gstMatches = [...text.matchAll(/\b(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/gi)].map((m) => m[1].toUpperCase());
+  const partnerGst = gstMatches.find((g) => g !== "06BPUPM2794D1ZG") || "";
+  if (partnerGst) setIf("party_gstin", partnerGst);
+
+  // Email (exclude IMET emails)
+  const emailMatches = [...text.matchAll(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi)].map((m) => m[0].toLowerCase());
+  const partnerEmail = emailMatches.find((e) => !e.includes("imetfbd")) || "";
+  if (partnerEmail) setIf("party_email", partnerEmail);
+
+  // Phone (10 digits, exclude IMET's 8802006482)
+  const phoneMatches = [...text.matchAll(/(?:\+91[\s-]?)?([6-9]\d{9})\b/g)].map((m) => m[1]);
+  const partnerPhone = phoneMatches.find((p) => p !== "8802006482") || "";
+  if (partnerPhone) setIf("party_phone", partnerPhone);
+
+  // Vehicle No
+  const vehMatch = text.match(/\b([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,2}[-\s]?\d{4})\b/i);
+  if (vehMatch) setIf("vehicle_no", vehMatch[1].replace(/\s+/g, "-").toUpperCase());
+
+  // E-Way Bill No
+  const ewayMatch = text.match(/(?:e[-\s]?way(?:\s*bill)?(?:\s*no\.?)?|ewb)[:\s\-]*([A-Z0-9\-\/]{6,20})/i);
+  if (ewayMatch) setIf("eway_bill_no", ewayMatch[1].toUpperCase());
+
+  // Dates
+  const issueMatch = text.match(/(?:issue\s*date|challan\s*date|date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
+  if (issueMatch) setIf("issue_date", normalizeDateToIso(issueMatch[1]));
+  const expMatch = text.match(/(?:exp(?:ected)?\.?\s*ret(?:urn)?(?:\s*date)?|return\s*date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
+  if (expMatch) setIf("expected_return_date", normalizeDateToIso(expMatch[1]));
+
+  // Labelled single-line fields
+  for (const line of cleanLines) {
+    let m;
+    if ((m = line.match(/^(?:partner\s*name|vendor\s*name|party\s*name|consignee|m\/s)[:\s\-]+(.+)$/i))) {
+      setIf("party_name", m[1]);
+    } else if ((m = line.match(/^(?:address)[:\s\-]+(.+)$/i))) {
+      setIf("party_address", m[1]);
+    } else if ((m = line.match(/^(?:kind\s*attend|attn|attention)[:\s\-]+(.+)$/i))) {
+      setIf("party_kind_attend", m[1]);
+    } else if ((m = line.match(/^(?:consume\s*person(?:\s*name)?|requested\s*by)[:\s\-]+(.+)$/i))) {
+      setIf("consume_person", m[1]);
+    } else if ((m = line.match(/^(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*no\.?)[:\s\-]+(.+)$/i))) {
+      setIf("po_reference", m[1]);
+    } else if ((m = line.match(/^(?:purpose|reason)[:\s\-]+(.+)$/i))) {
+      setIf("purpose", m[1]);
+    } else if ((m = line.match(/^(?:department|dept\.?)[:\s\-]+(.+)$/i))) {
+      setIf("department", m[1]);
+    } else if ((m = line.match(/^(?:driver\s*name)[:\s\-]+(.+)$/i))) {
+      setIf("driver_name", m[1]);
+    } else if ((m = line.match(/^(?:driver\s*(?:no\.?|phone|contact|mobile))[:\s\-]+(.+)$/i))) {
+      setIf("driver_phone", m[1]);
+    }
+  }
+
+  return out;
+}
+
+async function scanDocumentImage(file) {
+  const statusEl = document.getElementById("docScanStatus");
+  const btn = document.getElementById("docScanBtn");
+  const showStatus = (msg, cls = "") => {
+    if (!statusEl) return;
+    statusEl.className = `doc-scan-status${cls ? ` ${cls}` : ""}`;
+    statusEl.style.display = "block";
+    statusEl.textContent = msg;
+  };
+
+  if (btn) btn.disabled = true;
+  showStatus(`Loading OCR scanner for "${file.name}"...`);
+
+  try {
+    const Tesseract = await loadTesseractJs();
+    const res = await Tesseract.recognize(file, "eng", {
+      logger: (m) => {
+        if (m.status === "recognizing text" && typeof m.progress === "number") {
+          showStatus(`Scanning document... ${Math.round(m.progress * 100)}%`);
+        }
+      },
+    });
+    const text = (res && res.data && res.data.text) || "";
+    if (!text.trim()) {
+      showStatus("No readable text found in image. Try a clearer photo.", "error");
+      return;
+    }
+
+    const parsed = parseScannedDocumentText(text);
+    const fieldMap = {
+      pass_no: "fPassNo",
+      issue_date: "fIssueDate",
+      expected_return_date: "fExpReturnDate",
+      consume_person: "fConsumePerson",
+      po_reference: "fPoRef",
+      purpose: "fPurpose",
+      party_name: "fPartyName",
+      party_address: "fPartyAddress",
+      party_gstin: "fPartyGstin",
+      party_email: "fPartyEmail",
+      party_kind_attend: "fPartyKindAttend",
+      party_phone: "fPartyPhone",
+      vehicle_no: "fVehicleNo",
+      eway_bill_no: "fEwayBillNo",
+      driver_name: "fDriverName",
+      driver_phone: "fDriverPhone",
+    };
+
+    let filledCount = 0;
+    Object.entries(fieldMap).forEach(([key, elId]) => {
+      if (!parsed[key]) return;
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.value = parsed[key];
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      filledCount += 1;
+    });
+
+    if (parsed.department) {
+      const deptSel = document.getElementById("fDepartment");
+      const matchedOpt = [...deptSel.options].find((o) => o.value.toLowerCase() === parsed.department.toLowerCase());
+      if (matchedOpt) {
+        deptSel.value = matchedOpt.value;
+      } else {
+        deptSel.value = "Other";
+        const otherInp = document.getElementById("fDepartmentOther");
+        if (otherInp) otherInp.value = parsed.department;
+      }
+      deptSel.dispatchEvent(new Event("change", { bubbles: true }));
+      filledCount += 1;
+    }
+
+    if (parsed.pass_no && parsed.pass_no.startsWith("NRGP")) {
+      setFormType("NRGP", false);
+    } else if (parsed.pass_no && parsed.pass_no.startsWith("RGP")) {
+      setFormType("RGP", false);
+    }
+
+    if (filledCount > 0) {
+      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled. Please verify before saving.`, "success");
+      showToast(`Auto-filled ${filledCount} fields from document`);
+    } else {
+      showStatus("Text scanned, but no matching fields found. Try a clearer straight photo of the document.", "error");
+    }
+  } catch (err) {
+    showStatus(err.message || "Document scan failed.", "error");
+    showToast(err.message || "Document scan failed", true);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
