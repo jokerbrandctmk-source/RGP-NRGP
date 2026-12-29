@@ -1034,6 +1034,11 @@ async function openNewPassModal() {
   await refreshPartiesCache();
   document.getElementById("passForm").reset();
   document.getElementById("passFormId").value = "";
+  const scanStatusEl = document.getElementById("docScanStatus");
+  if (scanStatusEl) {
+    scanStatusEl.style.display = "none";
+    scanStatusEl.innerHTML = "";
+  }
   document.getElementById("passModalTitle").textContent = "Create New Gate Pass";
   document.getElementById("savePassSubmitBtn").textContent = "Save Gate Pass";
   document.getElementById("editStatusWrap").style.display = "none";
@@ -1653,17 +1658,25 @@ function initEvents() {
   });
   document.addEventListener("click", closeAllReportMenus);
 
-  // Document Scan (OCR Auto-Fill)
+  // Document Scan (OCR Auto-Fill) — both Dashboard Topbar & inside New Gate Pass modal
   const docScanBtn = document.getElementById("docScanBtn");
+  const topbarScanBtn = document.getElementById("topbarScanBtn");
   const docScanInput = document.getElementById("docScanInput");
-  if (docScanBtn && docScanInput) {
-    docScanBtn.addEventListener("click", () => {
+  if (docScanInput) {
+    const triggerScanPicker = () => {
       docScanInput.value = "";
       docScanInput.click();
-    });
-    docScanInput.addEventListener("change", (e) => {
+    };
+    if (docScanBtn) docScanBtn.addEventListener("click", triggerScanPicker);
+    if (topbarScanBtn) topbarScanBtn.addEventListener("click", triggerScanPicker);
+    docScanInput.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
-      if (file) scanDocumentImage(file);
+      if (!file) return;
+      const modalEl = document.getElementById("passModal");
+      if (modalEl && !modalEl.classList.contains("open")) {
+        await openNewPassModal();
+      }
+      await scanDocumentImage(file);
     });
   }
 
@@ -1947,15 +1960,169 @@ function loadTesseractJs() {
     script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
     script.async = true;
     script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error("OCR library failed to initialize")));
-    script.onerror = () => reject(new Error("Could not load OCR scanner. Check internet connection."));
+    script.onerror = () => {
+      _tesseractPromise = null;
+      reject(new Error("Could not load OCR scanner. Check internet connection."));
+    };
     document.head.appendChild(script);
   });
   return _tesseractPromise;
 }
 
+function loadImageElement(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read this image file."));
+    };
+    img.src = url;
+  });
+}
+
+function buildEnhancedOcrCanvases(img) {
+  const targetMax = 2200;
+  const targetMin = 1400;
+  let w = img.naturalWidth || img.width;
+  let h = img.naturalHeight || img.height;
+  if (w < targetMin && h < targetMin) {
+    const scale = Math.min(2.6, targetMin / Math.max(w, h));
+    w = Math.round(w * scale);
+    h = Math.round(h * scale);
+  } else if (w > targetMax || h > targetMax) {
+    const scale = targetMax / Math.max(w, h);
+    w = Math.round(w * scale);
+    h = Math.round(h * scale);
+  }
+
+  // Pass 1: Enhanced grayscale + percentile contrast stretch + mild sharpen
+  const grayCanvas = document.createElement("canvas");
+  grayCanvas.width = w;
+  grayCanvas.height = h;
+  const gCtx = grayCanvas.getContext("2d", { willReadFrequently: true });
+  gCtx.fillStyle = "#ffffff";
+  gCtx.fillRect(0, 0, w, h);
+  gCtx.drawImage(img, 0, 0, w, h);
+
+  const imgData = gCtx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const n = w * h;
+  const gray = new Uint8Array(n);
+  const hist = new Uint32Array(256);
+
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    const lum = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+    gray[i] = lum;
+    hist[lum]++;
+  }
+
+  // Percentile contrast stretch (2% dark to 98% light)
+  let acc = 0;
+  let lo = 0;
+  let hi = 255;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= n * 0.02) { lo = v; break; }
+  }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) {
+    acc += hist[v];
+    if (acc >= n * 0.02) { hi = v; break; }
+  }
+  const span = Math.max(18, hi - lo);
+  const stretched = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const val = Math.round(((gray[i] - lo) / span) * 255);
+    stretched[i] = val < 0 ? 0 : val > 255 ? 255 : val;
+  }
+
+  // Gentle 3x3 unsharp kernel for blurry photos
+  const sharp = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+        sharp[idx] = stretched[idx];
+        continue;
+      }
+      const center = stretched[idx] * 5
+        - stretched[idx - 1]
+        - stretched[idx + 1]
+        - stretched[idx - w]
+        - stretched[idx + w];
+      sharp[idx] = center < 0 ? 0 : center > 255 ? 255 : center;
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    const v = sharp[i];
+    data[p] = v;
+    data[p + 1] = v;
+    data[p + 2] = v;
+    data[p + 3] = 255;
+  }
+  gCtx.putImageData(imgData, 0, 0);
+
+  // Pass 2: Adaptive black-and-white binarization (great for shadowed / dark phone photos)
+  const bwCanvas = document.createElement("canvas");
+  bwCanvas.width = w;
+  bwCanvas.height = h;
+  const bwCtx = bwCanvas.getContext("2d", { willReadFrequently: true });
+  const bwData = bwCtx.createImageData(w, h);
+  const bwd = bwData.data;
+
+  // Integral image for fast local mean threshold
+  const stride = w + 1;
+  const integral = new Float64Array(stride * (h + 1));
+  for (let y = 1; y <= h; y++) {
+    let rowSum = 0;
+    const rowOff = (y - 1) * w;
+    for (let x = 1; x <= w; x++) {
+      rowSum += stretched[rowOff + x - 1];
+      integral[y * stride + x] = integral[(y - 1) * stride + x] + rowSum;
+    }
+  }
+
+  const radius = Math.max(12, Math.round(Math.min(w, h) / 36));
+  const cBias = 10;
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h, y + radius + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w, x + radius + 1);
+      const area = (x1 - x0) * (y1 - y0);
+      const sum = integral[y1 * stride + x1]
+        - integral[y0 * stride + x1]
+        - integral[y1 * stride + x0]
+        + integral[y0 * stride + x0];
+      const localMean = sum / area;
+      const v = stretched[y * w + x] < localMean - cBias ? 0 : 255;
+      const p = (y * w + x) * 4;
+      bwd[p] = v;
+      bwd[p + 1] = v;
+      bwd[p + 2] = v;
+      bwd[p + 3] = 255;
+    }
+  }
+  bwCtx.putImageData(bwData, 0, 0);
+
+  return {
+    grayDataUrl: grayCanvas.toDataURL("image/png"),
+    bwDataUrl: bwCanvas.toDataURL("image/png"),
+  };
+}
+
 function normalizeDateToIso(raw) {
   if (!raw) return "";
-  const s = raw.trim().replace(/\./g, "-").replace(/\//g, "-");
+  const s = raw.trim().replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace(/\./g, "-").replace(/\//g, "-");
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
   m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
@@ -1964,22 +2131,23 @@ function normalizeDateToIso(raw) {
 }
 
 function parseScannedDocumentText(rawText) {
-  const text = String(rawText || "").replace(/\r/g, "\n");
-  const cleanLines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const text = String(rawText || "").replace(/\r/g, "\n").replace(/[|¦]/g, " ");
+  const cleanLines = text.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   const out = {};
 
   const setIf = (key, val) => {
-    const v = String(val || "").replace(/^[:\-\s.]+/, "").trim();
+    const v = String(val || "").replace(/^[:\-=\s.]+/, "").replace(/[\s]+$/, "").trim();
     if (v && !out[key]) out[key] = v;
   };
 
-  // Gate Pass No
+  // Gate Pass No (allow OCR spaces/slashes)
   const passMatch = text.match(/\b((?:RGP|NRGP)[-\s/]*\d{4}[-\s/]*\d{2,6})\b/i);
   if (passMatch) setIf("pass_no", passMatch[1].replace(/\s+/g, "").toUpperCase());
 
-  // GSTIN (exclude IMET's own GSTIN if another partner GSTIN exists)
-  const gstMatches = [...text.matchAll(/\b(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/gi)].map((m) => m[1].toUpperCase());
-  const partnerGst = gstMatches.find((g) => g !== "06BPUPM2794D1ZG") || "";
+  // GSTIN (allow slight OCR noise; exclude IMET's own GSTIN if another exists)
+  const gstCandidates = [...text.matchAll(/\b([0-9O]{2}[A-Z]{5}[0-9O]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/gi)]
+    .map((m) => m[1].toUpperCase().replace(/^O/, "0"));
+  const partnerGst = gstCandidates.find((g) => g !== "06BPUPM2794D1ZG") || "";
   if (partnerGst) setIf("party_gstin", partnerGst);
 
   // Email (exclude IMET emails)
@@ -2001,67 +2169,128 @@ function parseScannedDocumentText(rawText) {
   if (ewayMatch) setIf("eway_bill_no", ewayMatch[1].toUpperCase());
 
   // Dates
-  const issueMatch = text.match(/(?:issue\s*date|challan\s*date|date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
+  const issueMatch = text.match(/(?:issue\s*date|challan\s*date|bill\s*date|invoice\s*date|date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
   if (issueMatch) setIf("issue_date", normalizeDateToIso(issueMatch[1]));
-  const expMatch = text.match(/(?:exp(?:ected)?\.?\s*ret(?:urn)?(?:\s*date)?|return\s*date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
+  const expMatch = text.match(/(?:exp(?:ected)?\.?\s*ret(?:urn)?(?:\s*date)?|return\s*date|due\s*date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
   if (expMatch) setIf("expected_return_date", normalizeDateToIso(expMatch[1]));
 
-  // Labelled single-line fields
-  for (const line of cleanLines) {
-    let m;
-    if ((m = line.match(/^(?:partner\s*name|vendor\s*name|party\s*name|consignee|m\/s)[:\s\-]+(.+)$/i))) {
-      setIf("party_name", m[1]);
-    } else if ((m = line.match(/^(?:address)[:\s\-]+(.+)$/i))) {
-      setIf("party_address", m[1]);
-    } else if ((m = line.match(/^(?:kind\s*attend|attn|attention)[:\s\-]+(.+)$/i))) {
-      setIf("party_kind_attend", m[1]);
-    } else if ((m = line.match(/^(?:consume\s*person(?:\s*name)?|requested\s*by)[:\s\-]+(.+)$/i))) {
-      setIf("consume_person", m[1]);
-    } else if ((m = line.match(/^(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*no\.?)[:\s\-]+(.+)$/i))) {
-      setIf("po_reference", m[1]);
-    } else if ((m = line.match(/^(?:purpose|reason)[:\s\-]+(.+)$/i))) {
-      setIf("purpose", m[1]);
-    } else if ((m = line.match(/^(?:department|dept\.?)[:\s\-]+(.+)$/i))) {
-      setIf("department", m[1]);
-    } else if ((m = line.match(/^(?:driver\s*name)[:\s\-]+(.+)$/i))) {
-      setIf("driver_name", m[1]);
-    } else if ((m = line.match(/^(?:driver\s*(?:no\.?|phone|contact|mobile))[:\s\-]+(.+)$/i))) {
-      setIf("driver_phone", m[1]);
+  // Labelled single-line fields (supports next-line value too)
+  for (let i = 0; i < cleanLines.length; i++) {
+    const line = cleanLines[i];
+    const nextLine = cleanLines[i + 1] || "";
+    const grab = (re) => {
+      const m = line.match(re);
+      if (!m) return null;
+      const val = (m[1] || "").trim();
+      return val || (nextLine && !nextLine.includes(":") ? nextLine : "");
+    };
+    let v;
+    if ((v = grab(/^(?:partner\s*name|vendor\s*name|party\s*name|consignee|buyer|bill\s*to|ship\s*to|m\/s)[:\s\-]*(.*)$/i))) {
+      if (!v.toLowerCase().includes("international mechatronics")) setIf("party_name", v);
+    } else if ((v = grab(/^(?:address|addr\.?)[:\s\-]*(.*)$/i))) {
+      if (!v.toLowerCase().includes("khewat")) setIf("party_address", v);
+    } else if ((v = grab(/^(?:kind\s*attend|kind\s*attn|attn|attention|contact\s*person)[:\s\-]*(.*)$/i))) {
+      setIf("party_kind_attend", v);
+    } else if ((v = grab(/^(?:consume\s*person(?:\s*name)?|requested\s*by|prepared\s*by)[:\s\-]*(.*)$/i))) {
+      setIf("consume_person", v);
+    } else if ((v = grab(/^(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*(?:no\.?)?|invoice\s*(?:no\.?)?)[:\s\-]*(.*)$/i))) {
+      setIf("po_reference", v);
+    } else if ((v = grab(/^(?:purpose|reason|remarks?)[:\s\-]*(.*)$/i))) {
+      setIf("purpose", v);
+    } else if ((v = grab(/^(?:department|dept\.?)[:\s\-]*(.*)$/i))) {
+      setIf("department", v);
+    } else if ((v = grab(/^(?:driver\s*name)[:\s\-]*(.*)$/i))) {
+      setIf("driver_name", v);
+    } else if ((v = grab(/^(?:driver\s*(?:no\.?|phone|contact|mobile))[:\s\-]*(.*)$/i))) {
+      setIf("driver_phone", v);
+    } else if ((v = grab(/^(?:state\s*name|state)[:\s\-]*(.*)$/i))) {
+      setIf("state_name", v);
     }
+  }
+
+  // Fallback state detection from document text if GSTIN wasn't clear
+  if (!out.party_gstin && !out.state_name && typeof INDIAN_STATES !== "undefined") {
+    const lowerText = text.toLowerCase();
+    const matchedState = INDIAN_STATES.find((st) => st.name && lowerText.includes(st.name.toLowerCase()));
+    if (matchedState) setIf("state_name", matchedState.name);
   }
 
   return out;
 }
 
+async function runOcrPass(Tesseract, imageSource, label, showStatus) {
+  const res = await Tesseract.recognize(imageSource, "eng", {
+    logger: (m) => {
+      if (m.status === "recognizing text" && typeof m.progress === "number") {
+        showStatus(`${label}... ${Math.round(m.progress * 100)}%`);
+      }
+    },
+  });
+  const text = (res && res.data && res.data.text) || "";
+  const confidence = Number((res && res.data && res.data.confidence) || 0);
+  const parsed = parseScannedDocumentText(text);
+  const fieldCount = Object.keys(parsed).length;
+  return { text, confidence, parsed, fieldCount };
+}
+
 async function scanDocumentImage(file) {
   const statusEl = document.getElementById("docScanStatus");
   const btn = document.getElementById("docScanBtn");
-  const showStatus = (msg, cls = "") => {
+  const topBtn = document.getElementById("topbarScanBtn");
+  const thumbUrl = URL.createObjectURL(file);
+
+  const showStatus = (msg, cls = "", rawText = "") => {
     if (!statusEl) return;
     statusEl.className = `doc-scan-status${cls ? ` ${cls}` : ""}`;
     statusEl.style.display = "block";
-    statusEl.textContent = msg;
+    const rawHtml = rawText
+      ? `<details class="doc-scan-raw"><summary>View Scanned Text</summary><pre>${esc(rawText.slice(0, 2000))}</pre></details>`
+      : "";
+    statusEl.innerHTML = `<img src="${thumbUrl}" class="doc-scan-preview-thumb" alt="Scanned doc" /><span>${esc(msg)}</span>${rawHtml}`;
   };
 
   if (btn) btn.disabled = true;
-  showStatus(`Loading OCR scanner for "${file.name}"...`);
+  if (topBtn) topBtn.disabled = true;
+  showStatus(`Enhancing "${file.name}" for clear scanning...`);
 
   try {
-    const Tesseract = await loadTesseractJs();
-    const res = await Tesseract.recognize(file, "eng", {
-      logger: (m) => {
-        if (m.status === "recognizing text" && typeof m.progress === "number") {
-          showStatus(`Scanning document... ${Math.round(m.progress * 100)}%`);
-        }
-      },
-    });
-    const text = (res && res.data && res.data.text) || "";
-    if (!text.trim()) {
-      showStatus("No readable text found in image. Try a clearer photo.", "error");
+    const [Tesseract, img] = await Promise.all([loadTesseractJs(), loadImageElement(file)]);
+    const { grayDataUrl, bwDataUrl } = buildEnhancedOcrCanvases(img);
+
+    // Pass 1: Enhanced grayscale + sharpen
+    let best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/2)", showStatus);
+
+    // Pass 2: Adaptive black & white (if Pass 1 had low confidence or few fields)
+    if (best.fieldCount < 3 || best.confidence < 72 || best.text.trim().length < 40) {
+      const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing low-quality image (Pass 2/2)", showStatus);
+      const mergedParsed = { ...best.parsed };
+      Object.entries(p2.parsed).forEach(([k, v]) => {
+        if (!mergedParsed[k] && v) mergedParsed[k] = v;
+      });
+      const mergedCount = Object.keys(mergedParsed).length;
+      const betterText = p2.text.trim().length > best.text.trim().length ? p2.text : best.text;
+      best = {
+        text: betterText,
+        confidence: Math.max(best.confidence, p2.confidence),
+        parsed: mergedParsed,
+        fieldCount: mergedCount,
+      };
+    }
+
+    // Pass 3: Raw image fallback only if still almost empty
+    if (best.fieldCount === 0 && best.text.trim().length < 20) {
+      const p3 = await runOcrPass(Tesseract, file, "Trying direct scan", showStatus);
+      if (p3.fieldCount > best.fieldCount || p3.text.trim().length > best.text.trim().length) {
+        best = p3;
+      }
+    }
+
+    if (!best.text.trim()) {
+      showStatus("No readable text found. Please click a clearer photo with good light.", "error");
       return;
     }
 
-    const parsed = parseScannedDocumentText(text);
+    const parsed = best.parsed;
     const fieldMap = {
       pass_no: "fPassNo",
       issue_date: "fIssueDate",
@@ -2091,6 +2320,21 @@ async function scanDocumentImage(file) {
       filledCount += 1;
     });
 
+    if (parsed.state_name && !parsed.party_gstin) {
+      const stateSel = document.getElementById("fPartyStateName");
+      if (stateSel) {
+        const opt = [...stateSel.options].find((o) =>
+          o.value.toLowerCase().includes(parsed.state_name.toLowerCase()) ||
+          parsed.state_name.toLowerCase().includes(o.value.toLowerCase())
+        );
+        if (opt && opt.value) {
+          stateSel.value = opt.value;
+          stateSel.dispatchEvent(new Event("change", { bubbles: true }));
+          filledCount += 1;
+        }
+      }
+    }
+
     if (parsed.department) {
       const deptSel = document.getElementById("fDepartment");
       const matchedOpt = [...deptSel.options].find((o) => o.value.toLowerCase() === parsed.department.toLowerCase());
@@ -2112,16 +2356,17 @@ async function scanDocumentImage(file) {
     }
 
     if (filledCount > 0) {
-      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled. Please verify before saving.`, "success");
+      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled. Verify details before saving.`, "success", best.text);
       showToast(`Auto-filled ${filledCount} fields from document`);
     } else {
-      showStatus("Text scanned, but no matching fields found. Try a clearer straight photo of the document.", "error");
+      showStatus("Text scanned, but fields couldn't match automatically. Check 'View Scanned Text' below.", "error", best.text);
     }
   } catch (err) {
     showStatus(err.message || "Document scan failed.", "error");
     showToast(err.message || "Document scan failed", true);
   } finally {
     if (btn) btn.disabled = false;
+    if (topBtn) topBtn.disabled = false;
   }
 }
 
