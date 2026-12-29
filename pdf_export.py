@@ -88,8 +88,8 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
         _draw_watermark(p)
 
         y = margin
-        hdr_h = 108.0
-        split_x = page_w - margin - 200.0
+        hdr_h = 132.0
+        split_x = page_w - margin - 226.0
 
         # Outer header border + vertical divider (Excel-style, NO fill colors)
         p.draw_rect(pymupdf.Rect(margin, y, page_w - margin, y + hdr_h), color=LINE, width=0.9)
@@ -98,105 +98,114 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
         # Left column: IMET logo tightly aligned straight above "International..."
         tx = margin + 10.0
         if logo_file.is_file():
-            # Trimmed image is 759x236 (~3.216:1); height 34 -> width ~109.3
-            logo_rect = pymupdf.Rect(tx, y + 7, tx + 112.0, y + 41.0)
+            logo_rect = pymupdf.Rect(tx, y + 10, tx + 116.0, y + 46.0)
             p.insert_image(logo_rect, filename=str(logo_file), keep_proportion=True)
-            name_y = y + 53.0
+            name_y = y + 59.0
         else:
-            p.insert_text((tx, y + 26), "IMET", fontsize=17, fontname="hebo", color=BLACK)
-            name_y = y + 42.0
+            p.insert_text((tx, y + 30), "IMET", fontsize=17, fontname="hebo", color=BLACK)
+            name_y = y + 46.0
 
         # Full company name directly under logo with EXACT same left x coordinate
-        p.insert_text((tx, name_y), FULL_COMPANY_NAME, fontsize=8.8, fontname="hebo", color=BLACK)
+        p.insert_text((tx, name_y), FULL_COMPANY_NAME, fontsize=8.4, fontname="hebo", color=BLACK)
 
         p.insert_textbox(
-            pymupdf.Rect(tx, name_y + 4, split_x - 10, name_y + 28),
+            pymupdf.Rect(tx, name_y + 5, split_x - 10, name_y + 34),
             settings.get("company_address", ""),
-            fontsize=7.4,
+            fontsize=7.3,
             fontname="helv",
             color=DARK,
         )
         p.insert_text(
-            (tx, y + 89),
+            (tx, y + 103),
             f"GSTIN: {settings.get('company_gstin', '06BPUPM2794D1ZG')}   |   Ph: {settings.get('company_phone', '8802006482')}",
-            fontsize=7.6,
+            fontsize=7.5,
             fontname="hebo",
             color=BLACK,
         )
         email_str = settings.get("company_email") or "info@imetfbd.com, imetfbd@gmail.com"
-        p.insert_text((tx, y + 100.5), f"Email: {_trunc(email_str, 58)}", fontsize=7.4, fontname="helv", color=DARK)
+        p.insert_text((tx, y + 117), f"Email: {_trunc(email_str, 54)}", fontsize=7.3, fontname="helv", color=DARK)
 
-        # Right column: Gate Pass Title + Pass Info (pure white, black text, thin grid lines)
+        # Right column (Image 3): ALL first-section form fields (Image 4)
         title_txt = "RETURNABLE GATE PASS" if ptype == "RGP" else "NON-RETURNABLE GATE PASS"
-        p.draw_line((split_x, y + 26), (page_w - margin, y + 26), color=LINE, width=0.7)
+        p.draw_line((split_x, y + 22), (page_w - margin, y + 22), color=LINE, width=0.7)
         p.insert_textbox(
-            pymupdf.Rect(split_x + 4, y + 7, page_w - margin - 4, y + 24),
+            pymupdf.Rect(split_x + 4, y + 5, page_w - margin - 4, y + 20),
             title_txt,
-            fontsize=8.8,
+            fontsize=8.6,
             fontname="hebo",
             color=BLACK,
             align=pymupdf.TEXT_ALIGN_CENTER,
         )
-        rx = split_x + 10.0
+        rx = split_x + 8.0
         rows_info = [
-            ("Pass No", pass_data["pass_no"]),
-            ("Date", pass_data["issue_date"]),
-            ("Exp. Ret." if ptype == "RGP" else "Status", (pass_data.get("expected_return_date") or "-") if ptype == "RGP" else pass_data.get("effective_status", "")),
-            ("Copy", f"{ptype} Official Copy"),
+            ("Gate Pass No", pass_data["pass_no"]),
+            ("Issue Date", pass_data["issue_date"]),
+            ("Exp. Return" if ptype == "RGP" else "Status", (pass_data.get("expected_return_date") or "-") if ptype == "RGP" else pass_data.get("effective_status", "")),
+            ("Department", _trunc(pass_data.get("department") or "-", 28)),
+            ("Consume Person", _trunc(pass_data.get("consume_person") or "-", 26)),
+            ("Ref No (PO/Ch.)", _trunc(pass_data.get("po_reference") or "-", 26)),
+            ("Purpose", _trunc(pass_data.get("purpose") or "-", 28)),
         ]
-        iy = y + 40.0
+        row_step = (hdr_h - 22.0) / len(rows_info)
+        iy = y + 22.0
         for idx, (lbl, val) in enumerate(rows_info):
             if idx > 0:
-                p.draw_line((split_x, iy - 10), (page_w - margin, iy - 10), color=LINE_LIGHT, width=0.45)
-            p.insert_text((rx, iy), f"{lbl}:", fontsize=8.0, fontname="hebo", color=BLACK)
-            p.insert_text((rx + 54, iy), str(val), fontsize=8.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
-            iy += 20.0
+                p.draw_line((split_x, iy), (page_w - margin, iy), color=LINE_LIGHT, width=0.4)
+            ty_row = iy + row_step * 0.72
+            p.insert_text((rx, ty_row), f"{lbl}:", fontsize=7.0, fontname="hebo", color=BLACK)
+            p.insert_text((rx + 74, ty_row), str(val), fontsize=7.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
+            iy += row_step
 
         return y + hdr_h
 
     y = draw_header(page)
 
     # Excel-style two-column metadata grid joined directly below header
-    meta_h = 104.0
-    mid_x = margin + usable_w / 2.0
+    meta_h = 114.0
+    mid_x = margin + usable_w * 0.42
     page.draw_rect(pymupdf.Rect(margin, y, page_w - margin, y + meta_h), color=LINE, width=0.8)
     page.draw_line((mid_x, y), (mid_x, y + meta_h), color=LINE, width=0.7)
     page.draw_line((margin, y + 20), (page_w - margin, y + 20), color=LINE, width=0.7)
 
     # Section labels (bold black text, no colored box fill)
-    page.insert_text((margin + 10, y + 13.5), "PARTNER DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
-    page.insert_text((mid_x + 10, y + 13.5), "TRANSPORT & DISPATCH DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 10, y + 13.5), "TRANSPORT DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
+    page.insert_text((mid_x + 10, y + 13.5), "PARTNER DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
 
-    # Left: Partner Details
-    page.insert_text((margin + 10, y + 34), _trunc(pass_data.get("party_name", ""), 40), fontsize=9.2, fontname="hebo", color=BLACK)
-    page.insert_textbox(
-        pymupdf.Rect(margin + 10, y + 38, mid_x - 10, y + 63),
-        pass_data.get("party_address") or "-",
-        fontsize=7.6,
-        fontname="helv",
-        color=DARK,
-    )
-    page.insert_text((margin + 10, y + 71), f"GST No.: {pass_data.get('party_gstin') or '-'}  |  Ph: {pass_data.get('party_phone') or '-'}", fontsize=7.6, fontname="hebo", color=BLACK)
-    page.insert_text((margin + 10, y + 83), f"Kind Attend: {_trunc(pass_data.get('party_kind_attend') or '-', 32)}", fontsize=7.5, fontname="helv", color=DARK)
-    state_str = f"{pass_data.get('party_state_name') or '-'}" + (f" ({pass_data['party_state_code']})" if pass_data.get("party_state_code") else "")
-    page.insert_text((margin + 10, y + 95), f"State: {state_str}  |  Email: {_trunc(pass_data.get('party_email') or '-', 26)}", fontsize=7.4, fontname="helv", color=DARK)
-
-    # Right: Transport & Dispatch Details (clean Excel rows with thin horizontal lines)
-    meta_lines = [
-        ("Department", pass_data.get("department") or "-"),
-        ("Consume Person", pass_data.get("consume_person") or "-"),
-        ("Purpose", _trunc(pass_data.get("purpose") or "-", 30)),
-        ("Ref / PO No", pass_data.get("po_reference") or "-"),
+    # Left: Transport Details (4 exact fields)
+    transport_lines = [
         ("Vehicle No", pass_data.get("vehicle_no") or "-"),
-        ("E-Way / Driver", f"{pass_data.get('eway_bill_no') or '-'}  |  {pass_data.get('driver_name') or '-'}"),
+        ("E-Way No", pass_data.get("eway_bill_no") or "-"),
+        ("Driver Name", pass_data.get("driver_name") or "-"),
+        ("Driver No.", pass_data.get("driver_phone") or "-"),
     ]
-    my = y + 33.0
-    for idx, (lbl, val) in enumerate(meta_lines):
+    t_step = (meta_h - 20.0) / len(transport_lines)
+    ty_t = y + 20.0
+    for idx, (lbl, val) in enumerate(transport_lines):
         if idx > 0:
-            page.draw_line((mid_x, my - 9.5), (page_w - margin, my - 9.5), color=LINE_LIGHT, width=0.4)
-        page.insert_text((mid_x + 10, my), f"{lbl}:", fontsize=7.6, fontname="hebo", color=BLACK)
-        page.insert_text((mid_x + 82, my), _trunc(val, 30), fontsize=7.6, fontname="helv", color=BLACK)
-        my += 13.5
+            page.draw_line((margin, ty_t), (mid_x, ty_t), color=LINE_LIGHT, width=0.4)
+        page.insert_text((margin + 10, ty_t + t_step * 0.65), f"{lbl}:", fontsize=7.6, fontname="hebo", color=BLACK)
+        page.insert_text((margin + 72, ty_t + t_step * 0.65), _trunc(val, 26), fontsize=7.8, fontname="helv", color=BLACK)
+        ty_t += t_step
+
+    # Right (Image 5): ALL Partner Details (8 exact fields)
+    partner_lines = [
+        ("Partner Name", _trunc(pass_data.get("party_name") or "-", 36)),
+        ("Address", _trunc(pass_data.get("party_address") or "-", 38)),
+        ("GST No.", pass_data.get("party_gstin") or "-"),
+        ("E-mail", _trunc(pass_data.get("party_email") or "-", 36)),
+        ("Kind Attend", _trunc(pass_data.get("party_kind_attend") or "-", 36)),
+        ("Contact No.", pass_data.get("party_phone") or "-"),
+        ("State Name", pass_data.get("party_state_name") or "-"),
+        ("State Code", pass_data.get("party_state_code") or "-"),
+    ]
+    p_step = (meta_h - 20.0) / len(partner_lines)
+    py_p = y + 20.0
+    for idx, (lbl, val) in enumerate(partner_lines):
+        if idx > 0:
+            page.draw_line((mid_x, py_p), (page_w - margin, py_p), color=LINE_LIGHT, width=0.4)
+        page.insert_text((mid_x + 10, py_p + p_step * 0.72), f"{lbl}:", fontsize=7.1, fontname="hebo", color=BLACK)
+        page.insert_text((mid_x + 76, py_p + p_step * 0.72), str(val), fontsize=7.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
+        py_p += p_step
 
     y += meta_h + 12.0
 

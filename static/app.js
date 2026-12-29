@@ -27,7 +27,7 @@ const state = {
 
 const TAB_META = {
   dashboard: ["Dashboard", "Real-time overview of returnable & non-returnable material movement"],
-  passes: ["Gate Pass Register", "Create, edit, track returns, print PDF challans, or delete entries"],
+  passes: ["Gate Pass Register", "Create, track returns, view details, and print official PDF challans"],
   reports: ["Reports & Exports", "Filterable ERP analytics with multi-sheet Excel (.xlsx) & PDF export"],
   parties: ["Parties & Vendors", "Manage vendors, job workers, service centers, and transporters"],
   settings: ["Settings & Backup", "Organization profile, gate pass numbering, and database backup"],
@@ -413,61 +413,54 @@ async function loadDashboard() {
     const totalSeries = trend.map((m) => Number(m.rgp || 0) + Number(m.nrgp || 0));
     const valSeries = trend.map((m) => Number(m.value || 0));
 
-    document.getElementById("dashboardKpis").innerHTML = `
-      <div class="kpi-card kpi-deep">
-        <div class="kpi-head">
-          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-          <span class="kpi-label">Pending RGP Value</span>
+    const partnerStatusWrap = document.getElementById("partnerStatusCardWrap");
+    if (partnerStatusWrap) {
+      const totalPartners = k.party_count ?? 0;
+      const rgpCount = k.rgp_count ?? 0;
+      const nrgpCount = k.nrgp_count ?? 0;
+      const partnerWave = [1, 2, 3, 3, Math.max(1, totalPartners - 1), totalPartners];
+      partnerStatusWrap.innerHTML = `
+        <div class="card rgp-status-card partner-status-card">
+          <div class="card-head rgp-status-head">
+            <div>
+              <h2 class="card-title">Partner RGP / NRGP Status</h2>
+              <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
+            </div>
+          </div>
+          <div class="rgp-status-split">
+            <button type="button" class="rgp-status-item is-total" onclick="switchTab('parties');">
+              <div class="rgp-status-label">
+                <span class="rgp-status-dot total"></span>
+                <span>Total Partners</span>
+              </div>
+              <div class="rgp-status-val">${totalPartners}</div>
+              <div class="rgp-status-spark">${buildSparklineSvg(partnerWave, false, "st_blue")}</div>
+              <div class="rgp-status-meta">Active vendors &amp; parties</div>
+            </button>
+            <div class="rgp-status-divider" aria-hidden="true"></div>
+            <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <div class="rgp-status-label">
+                <span class="rgp-status-dot open"></span>
+                <span>Partner RGP</span>
+              </div>
+              <div class="rgp-status-val">${rgpCount}</div>
+              <div class="rgp-status-spark">${buildSparklineSvg(rgpSeries, false, "st_red")}</div>
+              <div class="rgp-status-meta">${k.pending_rgp_count} open &bull; ${k.returned_rgp_count} closed</div>
+            </button>
+            <div class="rgp-status-divider" aria-hidden="true"></div>
+            <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+              <div class="rgp-status-label">
+                <span class="rgp-status-dot close"></span>
+                <span>Partner NRGP</span>
+              </div>
+              <div class="rgp-status-val">${nrgpCount}</div>
+              <div class="rgp-status-spark">${buildSparklineSvg(nrgpSeries, false, "st_green")}</div>
+              <div class="rgp-status-meta">${k.nrgp_open_count ?? 0} open &bull; ${k.nrgp_closed_count ?? 0} closed</div>
+            </button>
+          </div>
         </div>
-        <div class="kpi-value">${fmtMoney(k.pending_value)}</div>
-        <div class="kpi-spark">${buildSparklineSvg(valSeries, true, "p")}</div>
-        <div class="kpi-foot">
-          <span>Outside premises</span>
-          <button class="kpi-link" data-goto="passes" data-filter-status="PENDING_RGP" onclick="state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';switchTab('passes');">View all</button>
-        </div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-head">
-          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-          <span class="kpi-label">Total Gate Passes</span>
-        </div>
-        <div class="kpi-value">${k.total_passes}</div>
-        <div class="kpi-spark">${buildSparklineSvg(totalSeries, false, "t")}</div>
-        <div class="kpi-foot">
-          <span class="delta-pill delta-info">${k.this_month_count} this month</span>
-          <span>${k.rgp_count} RGP &bull; ${k.nrgp_count} NRGP</span>
-        </div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-head">
-          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-          <span class="kpi-label">Pending RGP Returns</span>
-        </div>
-        <div class="kpi-value">${k.pending_rgp_count}</div>
-        <div class="kpi-spark">${buildSparklineSvg(rgpSeries, false, "r")}</div>
-        <div class="kpi-foot">
-          ${k.overdue_rgp_count > 0
-        ? `<span class="delta-pill delta-bad">&darr; ${k.overdue_rgp_count} Overdue</span>`
-        : `<span class="delta-pill delta-good">On schedule</span>`}
-          <span>${k.returned_rgp_count} closed</span>
-        </div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-head">
-          <span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
-          <span class="kpi-label">Outward Material Value</span>
-        </div>
-        <div class="kpi-value">${fmtMoney(k.total_outward_value)}</div>
-        <div class="kpi-spark">${buildSparklineSvg(nrgpSeries, false, "v")}</div>
-        <div class="kpi-foot">
-          <span class="delta-pill delta-good">${k.party_count} parties</span>
-          <span>Cumulative total</span>
-        </div>
-      </div>
-    `;
+      `;
+    }
 
     const rgpStatusWrap = document.getElementById("rgpStatusCardWrap");
     if (rgpStatusWrap) {
@@ -808,9 +801,7 @@ async function loadPassesRegister() {
                   <div class="row-actions">
                     <button class="act-btn" onclick="openViewModal(${r.id})">View</button>
                     ${canReturn ? `<button class="act-btn" onclick="openReturnModal(${r.id})">Return</button>` : ""}
-                    <button class="act-btn" onclick="openEditPassModal(${r.id})">Edit</button>
                     <button class="act-btn" onclick="downloadChallanPdf(${r.id})">PDF</button>
-                    <button class="act-btn danger" onclick="confirmDeletePass(${r.id}, '${esc(r.pass_no).replace(/'/g, "\\'")}')">Delete</button>
                   </div>
                 </td>
               </tr>`;
@@ -1251,7 +1242,8 @@ window.openViewModal = async function (id) {
     const retBtn = document.getElementById("viewReturnBtn");
     retBtn.style.display = canReturn ? "inline-flex" : "none";
     retBtn.onclick = () => openReturnModal(gp.id);
-    document.getElementById("viewEditBtn").onclick = () => openEditPassModal(gp.id);
+    const viewEditBtn = document.getElementById("viewEditBtn");
+    if (viewEditBtn) viewEditBtn.onclick = () => openEditPassModal(gp.id);
     document.getElementById("viewPdfBtn").onclick = () => downloadChallanPdf(gp.id);
 
     const logsHtml = (gp.return_logs || []).length
@@ -1481,7 +1473,6 @@ async function loadParties() {
             <th>GSTIN</th>
             <th class="num">Passes</th>
             <th class="num">Total Value</th>
-            <th class="num">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -1495,12 +1486,6 @@ async function loadParties() {
               <td class="mono">${esc(p.gstin || "-")}</td>
               <td class="num">${p.pass_count || 0}</td>
               <td class="num">${fmtMoney(p.total_value || 0)}</td>
-              <td class="num">
-                <div class="row-actions">
-                  <button class="act-btn" onclick="openEditPartyModal(${p.id})">Edit</button>
-                  <button class="act-btn danger" onclick="confirmDeleteParty(${p.id}, '${esc(p.name).replace(/'/g, "\\'")}')">Delete</button>
-                </div>
-              </td>
             </tr>`
         )
         .join("")}
