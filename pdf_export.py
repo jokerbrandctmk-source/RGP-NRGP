@@ -123,7 +123,10 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
             color=BLACK,
         )
         email_str = settings.get("company_email") or "info@imetfbd.com, imetfbd@gmail.com"
-        p.insert_text((tx, y + 117), f"Email: {_trunc(email_str, 54)}", fontsize=7.3, fontname="helv", color=DARK)
+        p.insert_text((tx, y + 114), f"Email: {_trunc(email_str, 54)}", fontsize=7.1, fontname="helv", color=DARK)
+        c_state = settings.get("company_state_name") or "Haryana"
+        c_code = settings.get("company_state_code") or "06"
+        p.insert_text((tx, y + 125.5), f"State Name: {_trunc(c_state, 28)}   |   State Code: {c_code}", fontsize=7.2, fontname="hebo", color=BLACK)
 
         # Right column (Image 3): ALL first-section form fields (Image 4)
         title_txt = "RETURNABLE GATE PASS" if ptype == "RGP" else "NON-RETURNABLE GATE PASS"
@@ -175,8 +178,8 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
     transport_lines = [
         ("Vehicle No", pass_data.get("vehicle_no") or "-"),
         ("E-Way No", pass_data.get("eway_bill_no") or "-"),
-        ("Driver Name", pass_data.get("driver_name") or "-"),
-        ("Driver No.", pass_data.get("driver_phone") or "-"),
+        ("Transport Name", pass_data.get("driver_name") or "-"),
+        ("Transport No.", pass_data.get("driver_phone") or "-"),
     ]
     t_step = (meta_h - 20.0) / len(transport_lines)
     ty_t = y + 20.0
@@ -184,7 +187,7 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
         if idx > 0:
             page.draw_line((margin, ty_t), (mid_x, ty_t), color=LINE_LIGHT, width=0.4)
         page.insert_text((margin + 10, ty_t + t_step * 0.65), f"{lbl}:", fontsize=7.6, fontname="hebo", color=BLACK)
-        page.insert_text((margin + 72, ty_t + t_step * 0.65), _trunc(val, 26), fontsize=7.8, fontname="helv", color=BLACK)
+        page.insert_text((margin + 80, ty_t + t_step * 0.65), _trunc(val, 24), fontsize=7.8, fontname="helv", color=BLACK)
         ty_t += t_step
 
     # Right (Image 5): ALL Partner Details (8 exact fields)

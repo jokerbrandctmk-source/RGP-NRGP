@@ -41,6 +41,8 @@ def init_db() -> None:
                 company_gstin TEXT NOT NULL DEFAULT '06BPUPM2794D1ZG',
                 company_phone TEXT NOT NULL DEFAULT '8802006482',
                 company_email TEXT NOT NULL DEFAULT 'info@imetfbd.com, imetfbd@gmail.com',
+                company_state_name TEXT NOT NULL DEFAULT 'Haryana',
+                company_state_code TEXT NOT NULL DEFAULT '06',
                 rgp_prefix TEXT NOT NULL DEFAULT 'RGP',
                 nrgp_prefix TEXT NOT NULL DEFAULT 'NRGP',
                 currency_symbol TEXT NOT NULL DEFAULT '₹',
@@ -146,6 +148,11 @@ def init_db() -> None:
             conn.execute("ALTER TABLE gate_passes ADD COLUMN party_state_code TEXT DEFAULT '';")
         if "tracking_stage" not in cols:
             conn.execute("ALTER TABLE gate_passes ADD COLUMN tracking_stage INTEGER NOT NULL DEFAULT 1;")
+        scols = {row["name"] for row in conn.execute("PRAGMA table_info(settings)").fetchall()}
+        if "company_state_name" not in scols:
+            conn.execute("ALTER TABLE settings ADD COLUMN company_state_name TEXT NOT NULL DEFAULT 'Haryana';")
+        if "company_state_code" not in scols:
+            conn.execute("ALTER TABLE settings ADD COLUMN company_state_code TEXT NOT NULL DEFAULT '06';")
         conn.commit()
 
         count = conn.execute("SELECT COUNT(*) FROM gate_passes").fetchone()[0]
@@ -1196,6 +1203,7 @@ def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
             UPDATE settings SET
                 company_name = ?, company_tagline = ?, company_address = ?,
                 company_gstin = ?, company_phone = ?, company_email = ?,
+                company_state_name = ?, company_state_code = ?,
                 rgp_prefix = ?, nrgp_prefix = ?, currency_symbol = ?, terms_note = ?
             WHERE id = 1
             """,
@@ -1206,6 +1214,8 @@ def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
                 (payload.get("company_gstin") or "").strip(),
                 (payload.get("company_phone") or "").strip(),
                 (payload.get("company_email") or "").strip(),
+                (payload.get("company_state_name") or "Haryana").strip(),
+                (payload.get("company_state_code") or "06").strip(),
                 (payload.get("rgp_prefix") or "RGP").strip().upper(),
                 (payload.get("nrgp_prefix") or "NRGP").strip().upper(),
                 (payload.get("currency_symbol") or "₹").strip(),

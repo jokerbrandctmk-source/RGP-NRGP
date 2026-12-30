@@ -29,6 +29,7 @@ const TAB_META = {
   dashboard: ["Dashboard", "Real-time overview of returnable & non-returnable material movement"],
   passes: ["Gate Pass Register", "Create, track returns, view details, and print official PDF challans"],
   reports: ["Reports & Exports", "Filterable ERP analytics with multi-sheet Excel (.xlsx) & PDF export"],
+  gallery: ["Scanned Documents Gallery", "All scanned gate pass images and PDFs saved automatically"],
   parties: ["Parties & Vendors", "Manage vendors, job workers, service centers, and transporters"],
   settings: ["Settings & Backup", "Organization profile, gate pass numbering, and database backup"],
 };
@@ -137,6 +138,7 @@ function switchTab(tab) {
   if (tab === "dashboard") loadDashboard();
   if (tab === "passes") loadPassesRegister();
   if (tab === "reports") loadReports();
+  if (tab === "gallery") renderGallery();
   if (tab === "parties") loadParties();
   if (tab === "settings") loadSettingsForm();
 }
@@ -424,7 +426,10 @@ async function loadDashboard() {
           <div class="card rgp-status-card partner-status-card">
             <div class="card-head rgp-status-head">
               <div>
-                <h2 class="card-title">Partner RGP / NRGP Status</h2>
+                <div class="status-title-row">
+                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
+                  <h2 class="card-title">Partner RGP / NRGP Status</h2>
+                </div>
                 <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
               </div>
             </div>
@@ -442,7 +447,7 @@ async function loadDashboard() {
               <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>
-                  <span>Partner RGP</span>
+                  <span>Open / In</span>
                 </div>
                 <div class="rgp-status-val">${rgpCount}</div>
                 <div class="rgp-status-spark">${buildSparklineSvg(rgpSeries, false, "st_red")}</div>
@@ -452,7 +457,7 @@ async function loadDashboard() {
               <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot close"></span>
-                  <span>Partner NRGP</span>
+                  <span>Close / Out</span>
                 </div>
                 <div class="rgp-status-val">${nrgpCount}</div>
                 <div class="rgp-status-spark">${buildSparklineSvg(nrgpSeries, false, "st_green")}</div>
@@ -479,7 +484,10 @@ async function loadDashboard() {
           <div class="card rgp-status-card">
             <div class="card-head rgp-status-head">
               <div>
-                <h2 class="card-title">RGP Status</h2>
+                <div class="status-title-row">
+                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
+                  <h2 class="card-title">RGP Status</h2>
+                </div>
                 <p class="card-desc">Total, open and closed returnable gate passes</p>
               </div>
             </div>
@@ -519,7 +527,10 @@ async function loadDashboard() {
           <div class="card rgp-status-card">
             <div class="card-head rgp-status-head">
               <div>
-                <h2 class="card-title">NRGP Status</h2>
+                <div class="status-title-row">
+                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
+                  <h2 class="card-title">NRGP Status</h2>
+                </div>
                 <p class="card-desc">Total, open and closed non-returnable gate passes</p>
               </div>
             </div>
@@ -1302,7 +1313,7 @@ window.openViewModal = async function (id) {
           <div class="kv-line"><span>Ref No. (PO/Challan)</span><span class="mono">${esc(gp.po_reference || "-")}</span></div>
           <div class="kv-line"><span>Vehicle No</span><span class="mono">${esc(gp.vehicle_no || "-")}</span></div>
           <div class="kv-line"><span>E-Way No</span><span class="mono">${esc(gp.eway_bill_no || "-")}</span></div>
-          <div class="kv-line"><span>Driver</span><span>${esc(gp.driver_name || "-")}${gp.driver_phone ? ` (${esc(gp.driver_phone)})` : ""}</span></div>
+          <div class="kv-line"><span>Transport</span><span>${esc(gp.driver_name || "-")}${gp.driver_phone ? ` (${esc(gp.driver_phone)})` : ""}</span></div>
           ${gp.pass_type === "RGP" ? `<div class="kv-line"><span>Exp. Return</span><strong class="mono">${esc(gp.expected_return_date || "-")}</strong></div>` : ""}
         </div>
       </div>
@@ -1629,6 +1640,28 @@ function initEvents() {
     });
   });
 
+  // Unified RGP / NRGP sidebar group toggle
+  const navGroupToggle = document.getElementById("rgpNrgpGroupToggle");
+  const navGroup = document.getElementById("rgpNrgpNavGroup");
+  if (navGroupToggle && navGroup) {
+    navGroupToggle.addEventListener("click", () => {
+      const isOpen = navGroup.classList.toggle("open");
+      navGroupToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+  }
+
+  // Gallery scan button
+  const galleryScanBtn = document.getElementById("galleryScanBtn");
+  if (galleryScanBtn) {
+    galleryScanBtn.addEventListener("click", () => {
+      const inp = document.getElementById("docScanInput");
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+    });
+  }
+
   document.getElementById("newPassBtn").addEventListener("click", openNewPassModal);
   document.getElementById("addPartyBtn").addEventListener("click", openAddPartyModal);
 
@@ -1887,12 +1920,38 @@ function initEvents() {
         sub.textContent = `${overdue.length} Overdue • ${pending.length} Pending RGP • ${logs.length} Recent events`;
 
         let html = "";
+
+        // Red alert: 15-day data update reminder
+        if (isUpdateReminderDue()) {
+          html += `
+            <div class="notif-item notif-row is-red-alert" onclick="ackUpdateReminder();closeModal('notifModal');">
+              <span class="notif-dot red-pulse"></span>
+              <div class="row-body">
+                <div class="row-title">Data Update Reminder (15 Days)</div>
+                <div class="row-sub">Please review &amp; update RGP/NRGP data. Click to mark reviewed.</div>
+              </div>
+            </div>`;
+        }
+
+        // Red alert: Gallery / image storage full
+        const storagePct = getGalleryStoragePct();
+        if (storagePct >= 80) {
+          html += `
+            <div class="notif-item notif-row is-red-alert" onclick="closeModal('notifModal');switchTab('gallery');">
+              <span class="notif-dot red-pulse"></span>
+              <div class="row-body">
+                <div class="row-title">Image / Gallery Storage Almost Full (${storagePct}%)</div>
+                <div class="row-sub">Open Gallery to check your saved scanned images &amp; PDFs.</div>
+              </div>
+            </div>`;
+        }
+
         overdue.forEach((p) => {
           html += `
-            <div class="notif-item" onclick="closeModal('notifModal');openReturnModal(${p.id});">
-              <span class="notif-dot red"></span>
+            <div class="notif-item notif-row is-red-alert" onclick="closeModal('notifModal');openReturnModal(${p.id});">
+              <span class="notif-dot red-pulse"></span>
               <div class="row-body">
-                <div class="row-title">Overdue: ${esc(p.pass_no)} — ${esc(p.party_name)}</div>
+                <div class="row-title">Overdue RGP: ${esc(p.pass_no)} — ${esc(p.party_name)}</div>
                 <div class="row-sub">${p.overdue_days}d overdue • ${fmtQty(p.pending_qty)} pending units</div>
               </div>
             </div>`;
@@ -2140,9 +2199,16 @@ function parseScannedDocumentText(rawText) {
     if (v && !out[key]) out[key] = v;
   };
 
-  // Gate Pass No (allow OCR spaces/slashes)
-  const passMatch = text.match(/\b((?:RGP|NRGP)[-\s/]*\d{4}[-\s/]*\d{2,6})\b/i);
-  if (passMatch) setIf("pass_no", passMatch[1].replace(/\s+/g, "").toUpperCase());
+  // Gate Pass No (handles OCR typos like ROP / R0P / RG P -> RGP, NROP -> NRGP)
+  const rawPassNorm = text.replace(/\bR[O0G]P\b/gi, "RGP").replace(/\bNR[O0G]P\b/gi, "NRGP");
+  const passMatch = rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*\d{4}[-\s/:]*\d{2,6})\b/i);
+  if (passMatch) {
+    setIf("pass_no", passMatch[1].replace(/[\s/:]+/g, "-").replace(/--+/g, "-").toUpperCase());
+  }
+  if (!out.pass_no) {
+    if (/NON[\s-]*RETURNABLE\s+GATE\s+PASS/i.test(text)) out.detected_type = "NRGP";
+    else if (/RETURNABLE\s+GATE\s+PASS/i.test(text)) out.detected_type = "RGP";
+  }
 
   // GSTIN (allow slight OCR noise; exclude IMET's own GSTIN if another exists)
   const gstCandidates = [...text.matchAll(/\b([0-9O]{2}[A-Z]{5}[0-9O]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/gi)]
@@ -2199,9 +2265,9 @@ function parseScannedDocumentText(rawText) {
       setIf("purpose", v);
     } else if ((v = grab(/^(?:department|dept\.?)[:\s\-]*(.*)$/i))) {
       setIf("department", v);
-    } else if ((v = grab(/^(?:driver\s*name)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/^(?:driver\s*name|transport\s*name|transporter)[:\s\-]*(.*)$/i))) {
       setIf("driver_name", v);
-    } else if ((v = grab(/^(?:driver\s*(?:no\.?|phone|contact|mobile))[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/^(?:driver\s*(?:no\.?|phone|contact|mobile)|transport\s*(?:no\.?|phone|contact|mobile))[:\s\-]*(.*)$/i))) {
       setIf("driver_phone", v);
     } else if ((v = grab(/^(?:state\s*name|state)[:\s\-]*(.*)$/i))) {
       setIf("state_name", v);
@@ -2233,60 +2299,249 @@ async function runOcrPass(Tesseract, imageSource, label, showStatus) {
   return { text, confidence, parsed, fieldCount };
 }
 
+// ---------------- Gallery (Scanned Images & PDFs) & Red Alert Helpers ----------------
+const GALLERY_STORAGE_KEY = "gateflow_scanned_gallery_v1";
+const UPDATE_REMINDER_KEY = "gateflow_last_update_reminder";
+const GALLERY_MAX_BYTES = 4.2 * 1024 * 1024; // ~4.2 MB safe localStorage quota
+
+function loadGalleryItems() {
+  try {
+    const raw = localStorage.getItem(GALLERY_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function getGalleryStorageBytes() {
+  try {
+    const raw = localStorage.getItem(GALLERY_STORAGE_KEY) || "";
+    return raw.length * 2;
+  } catch {
+    return 0;
+  }
+}
+
+function getGalleryStoragePct() {
+  return Math.min(100, Math.round((getGalleryStorageBytes() / GALLERY_MAX_BYTES) * 100));
+}
+
+function updateGalleryBadge() {
+  const items = loadGalleryItems();
+  const badge = document.getElementById("navGalleryBadge");
+  if (badge) badge.textContent = String(items.length);
+}
+
+function isUpdateReminderDue() {
+  const last = Number(localStorage.getItem(UPDATE_REMINDER_KEY) || 0);
+  if (!last) {
+    localStorage.setItem(UPDATE_REMINDER_KEY, String(Date.now()));
+    return false;
+  }
+  const days15 = 15 * 24 * 60 * 60 * 1000;
+  return Date.now() - last >= days15;
+}
+
+function ackUpdateReminder() {
+  localStorage.setItem(UPDATE_REMINDER_KEY, String(Date.now()));
+  showToast("Data update reminder reset for next 15 days");
+}
+
+function showRedPopupAlert(msg) {
+  const wrap = document.getElementById("toastContainer");
+  if (!wrap) return showToast(msg, true);
+  const el = document.createElement("div");
+  el.className = "toast alert-red";
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
+function saveToGallery({ name, fileType, passNo, filledCount, dataUrl }) {
+  const items = loadGalleryItems();
+  const entry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: name || "Scanned Document",
+    fileType: fileType || "image",
+    passNo: passNo || "-",
+    filledCount: filledCount || 0,
+    createdAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+    dataUrl: dataUrl || "",
+  };
+  items.unshift(entry);
+  try {
+    localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(items.slice(0, 60)));
+  } catch {
+    showRedPopupAlert("Gallery storage is FULL! Cannot save more scanned images.");
+  }
+  updateGalleryBadge();
+  const pct = getGalleryStoragePct();
+  if (pct >= 80) {
+    showRedPopupAlert(`Alert: Gallery image storage is ${pct}% full!`);
+  }
+  if (state.activeTab === "gallery") renderGallery();
+}
+
+function renderGallery() {
+  const grid = document.getElementById("galleryGrid");
+  const pill = document.getElementById("galleryStoragePill");
+  if (!grid) return;
+  const items = loadGalleryItems();
+  const pct = getGalleryStoragePct();
+  if (pill) {
+    pill.textContent = `Storage: ${pct}% used (${items.length} file${items.length === 1 ? "" : "s"})`;
+    pill.classList.toggle("is-full", pct >= 80);
+  }
+  updateGalleryBadge();
+  if (!items.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No scanned documents yet. Click <strong>Scan Image / PDF</strong> to scan &amp; save your first document.</div>`;
+    return;
+  }
+  grid.innerHTML = items.map((it) => `
+    <div class="gallery-card">
+      <div class="gallery-thumb">
+        ${it.fileType === "pdf"
+          ? `<div class="gallery-pdf-badge">PDF</div>`
+          : `<img src="${it.dataUrl}" alt="${esc(it.name)}" />`}
+      </div>
+      <div class="gallery-meta">
+        <div class="gallery-name" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="gallery-sub mono">${esc(it.passNo)} &bull; ${it.filledCount} fields</div>
+        <div class="gallery-sub">${esc(it.createdAt)}</div>
+        ${it.dataUrl ? `
+          <div class="gallery-actions">
+            <a class="act-btn" href="${it.dataUrl}" target="_blank" rel="noopener">View</a>
+            <a class="act-btn" href="${it.dataUrl}" download="${esc(it.name)}">Download</a>
+          </div>` : ""}
+      </div>
+    </div>
+  `).join("");
+}
+
+// PDF.js loader for scanning PDF files directly
+let _pdfJsPromise = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (_pdfJsPromise) return _pdfJsPromise;
+  _pdfJsPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+    script.async = true;
+    script.onload = () => {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+      } else {
+        reject(new Error("PDF reader failed to load"));
+      }
+    };
+    script.onerror = () => {
+      _pdfJsPromise = null;
+      reject(new Error("Could not load PDF scanner. Check internet connection."));
+    };
+    document.head.appendChild(script);
+  });
+  return _pdfJsPromise;
+}
+
+async function makeCompressedThumb(file) {
+  if (file.type === "application/pdf") return "";
+  try {
+    const img = await loadImageElement(file);
+    const maxW = 520;
+    const scale = img.width > maxW ? maxW / img.width : 1;
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.68);
+  } catch {
+    return "";
+  }
+}
+
 async function scanDocumentImage(file) {
   const statusEl = document.getElementById("docScanStatus");
   const btn = document.getElementById("docScanBtn");
   const topBtn = document.getElementById("topbarScanBtn");
-  const thumbUrl = URL.createObjectURL(file);
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+  const thumbUrl = isPdf ? "" : URL.createObjectURL(file);
 
   const showStatus = (msg, cls = "", rawText = "") => {
     if (!statusEl) return;
     statusEl.className = `doc-scan-status${cls ? ` ${cls}` : ""}`;
     statusEl.style.display = "block";
+    const thumbHtml = thumbUrl ? `<img src="${thumbUrl}" class="doc-scan-preview-thumb" alt="Scanned doc" />` : `<span class="rd-badge pdf" style="margin-right:8px;">PDF</span>`;
     const rawHtml = rawText
       ? `<details class="doc-scan-raw"><summary>View Scanned Text</summary><pre>${esc(rawText.slice(0, 2000))}</pre></details>`
       : "";
-    statusEl.innerHTML = `<img src="${thumbUrl}" class="doc-scan-preview-thumb" alt="Scanned doc" /><span>${esc(msg)}</span>${rawHtml}`;
+    statusEl.innerHTML = `${thumbHtml}<span>${esc(msg)}</span>${rawHtml}`;
   };
 
   if (btn) btn.disabled = true;
   if (topBtn) topBtn.disabled = true;
-  showStatus(`Enhancing "${file.name}" for clear scanning...`);
+  showStatus(isPdf ? `Reading PDF "${file.name}"...` : `Enhancing "${file.name}" for clear scanning...`);
 
   try {
-    const [Tesseract, img] = await Promise.all([loadTesseractJs(), loadImageElement(file)]);
-    const { grayDataUrl, bwDataUrl } = buildEnhancedOcrCanvases(img);
+    let best = { text: "", confidence: 0, parsed: {}, fieldCount: 0 };
 
-    // Pass 1: Enhanced grayscale + sharpen
-    let best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/2)", showStatus);
-
-    // Pass 2: Adaptive black & white (if Pass 1 had low confidence or few fields)
-    if (best.fieldCount < 3 || best.confidence < 72 || best.text.trim().length < 40) {
-      const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing low-quality image (Pass 2/2)", showStatus);
-      const mergedParsed = { ...best.parsed };
-      Object.entries(p2.parsed).forEach(([k, v]) => {
-        if (!mergedParsed[k] && v) mergedParsed[k] = v;
-      });
-      const mergedCount = Object.keys(mergedParsed).length;
-      const betterText = p2.text.trim().length > best.text.trim().length ? p2.text : best.text;
+    if (isPdf) {
+      const pdfjsLib = await loadPdfJs();
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let extracted = "";
+      for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        extracted += content.items.map((it) => it.str).join(" ") + "\n";
+      }
       best = {
-        text: betterText,
-        confidence: Math.max(best.confidence, p2.confidence),
-        parsed: mergedParsed,
-        fieldCount: mergedCount,
+        text: extracted,
+        confidence: extracted.trim().length > 25 ? 95 : 0,
+        parsed: parseScannedDocumentText(extracted),
+        fieldCount: 0,
       };
-    }
+      best.fieldCount = Object.keys(best.parsed).length;
 
-    // Pass 3: Raw image fallback only if still almost empty
-    if (best.fieldCount === 0 && best.text.trim().length < 20) {
-      const p3 = await runOcrPass(Tesseract, file, "Trying direct scan", showStatus);
-      if (p3.fieldCount > best.fieldCount || p3.text.trim().length > best.text.trim().length) {
-        best = p3;
+      // Fallback to OCR if PDF is scanned/image-only
+      if (best.text.trim().length < 25) {
+        const page1 = await pdf.getPage(1);
+        const vp = page1.getViewport({ scale: 2.0 });
+        const c = document.createElement("canvas");
+        c.width = vp.width;
+        c.height = vp.height;
+        await page1.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        const Tesseract = await loadTesseractJs();
+        best = await runOcrPass(Tesseract, c.toDataURL("image/png"), "Scanning image PDF", showStatus);
+      }
+    } else {
+      const [Tesseract, img] = await Promise.all([loadTesseractJs(), loadImageElement(file)]);
+      const { grayDataUrl, bwDataUrl } = buildEnhancedOcrCanvases(img);
+
+      best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/2)", showStatus);
+      if (best.fieldCount < 3 || best.confidence < 72 || best.text.trim().length < 40) {
+        const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing low-quality image (Pass 2/2)", showStatus);
+        const mergedParsed = { ...best.parsed };
+        Object.entries(p2.parsed).forEach(([k, v]) => {
+          if (!mergedParsed[k] && v) mergedParsed[k] = v;
+        });
+        best = {
+          text: p2.text.trim().length > best.text.trim().length ? p2.text : best.text,
+          confidence: Math.max(best.confidence, p2.confidence),
+          parsed: mergedParsed,
+          fieldCount: Object.keys(mergedParsed).length,
+        };
+      }
+      if (best.fieldCount === 0 && best.text.trim().length < 20) {
+        const p3 = await runOcrPass(Tesseract, file, "Trying direct scan", showStatus);
+        if (p3.fieldCount > best.fieldCount || p3.text.trim().length > best.text.trim().length) {
+          best = p3;
+        }
       }
     }
 
     if (!best.text.trim()) {
-      showStatus("No readable text found. Please click a clearer photo with good light.", "error");
+      showStatus("No readable text found. Please upload a clearer photo or digital PDF.", "error");
       return;
     }
 
@@ -2353,13 +2608,25 @@ async function scanDocumentImage(file) {
       setFormType("NRGP", false);
     } else if (parsed.pass_no && parsed.pass_no.startsWith("RGP")) {
       setFormType("RGP", false);
+    } else if (parsed.detected_type) {
+      setFormType(parsed.detected_type, false);
     }
 
+    // Save scanned image / PDF to Gallery automatically
+    const savedThumb = await makeCompressedThumb(file);
+    saveToGallery({
+      name: file.name,
+      fileType: isPdf ? "pdf" : "image",
+      passNo: parsed.pass_no || document.getElementById("fPassNo")?.value || "-",
+      filledCount,
+      dataUrl: savedThumb,
+    });
+
     if (filledCount > 0) {
-      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled. Verify details before saving.`, "success", best.text);
-      showToast(`Auto-filled ${filledCount} fields from document`);
+      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled & saved to Gallery.`, "success", best.text);
+      showToast(`Auto-filled ${filledCount} fields & saved to Gallery`);
     } else {
-      showStatus("Text scanned, but fields couldn't match automatically. Check 'View Scanned Text' below.", "error", best.text);
+      showStatus("Saved to Gallery, but fields couldn't match automatically. Check 'View Scanned Text' below.", "error", best.text);
     }
   } catch (err) {
     showStatus(err.message || "Document scan failed.", "error");
@@ -2383,7 +2650,14 @@ function highlightRequiredStars() {
 (async function boot() {
   populateStateOptions();
   highlightRequiredStars();
+  updateGalleryBadge();
   initEvents();
   await loadSettings();
   await loadDashboard();
+  // Fire red popup alerts on startup when needed
+  if (isUpdateReminderDue()) {
+    showRedPopupAlert("Reminder: 15 days completed — please update your RGP/NRGP data!");
+  } else if (getGalleryStoragePct() >= 80) {
+    showRedPopupAlert(`Alert: Gallery image storage is ${getGalleryStoragePct()}% full!`);
+  }
 })();
