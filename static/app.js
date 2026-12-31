@@ -2382,6 +2382,14 @@ function saveToGallery({ name, fileType, passNo, filledCount, dataUrl }) {
   if (state.activeTab === "gallery") renderGallery();
 }
 
+window.deleteGalleryItem = function (id) {
+  const items = loadGalleryItems().filter((it) => String(it.id) !== String(id));
+  localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(items));
+  updateGalleryBadge();
+  renderGallery();
+  showToast("Deleted from Gallery");
+};
+
 function renderGallery() {
   const grid = document.getElementById("galleryGrid");
   const pill = document.getElementById("galleryStoragePill");
@@ -2408,11 +2416,12 @@ function renderGallery() {
         <div class="gallery-name" title="${esc(it.name)}">${esc(it.name)}</div>
         <div class="gallery-sub mono">${esc(it.passNo)} &bull; ${it.filledCount} fields</div>
         <div class="gallery-sub">${esc(it.createdAt)}</div>
-        ${it.dataUrl ? `
-          <div class="gallery-actions">
+        <div class="gallery-actions">
+          ${it.dataUrl ? `
             <a class="act-btn" href="${it.dataUrl}" target="_blank" rel="noopener">View</a>
-            <a class="act-btn" href="${it.dataUrl}" download="${esc(it.name)}">Download</a>
-          </div>` : ""}
+            <a class="act-btn" href="${it.dataUrl}" download="${esc(it.name)}">Download</a>` : ""}
+          <button type="button" class="act-btn danger" onclick="deleteGalleryItem('${esc(it.id).replace(/'/g, "\\'")}')">Delete</button>
+        </div>
       </div>
     </div>
   `).join("");
