@@ -129,6 +129,35 @@ def init_db() -> None:
                 details TEXT DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             );
+
+            CREATE TABLE IF NOT EXISTS inventory_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_code TEXT NOT NULL,
+                item_name TEXT NOT NULL,
+                category TEXT DEFAULT 'General',
+                hsn_sac TEXT DEFAULT '',
+                unit TEXT NOT NULL DEFAULT 'PCS',
+                current_qty REAL NOT NULL DEFAULT 0,
+                min_qty REAL NOT NULL DEFAULT 5,
+                rate REAL NOT NULL DEFAULT 0,
+                location TEXT DEFAULT 'Main Store',
+                remarks TEXT DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
+
+            CREATE TABLE IF NOT EXISTS inventory_txns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_id INTEGER NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+                txn_type TEXT NOT NULL CHECK(txn_type IN ('IN', 'OUT')),
+                qty REAL NOT NULL,
+                ref_no TEXT DEFAULT '',
+                department TEXT DEFAULT '',
+                person_name TEXT DEFAULT '',
+                txn_date TEXT NOT NULL,
+                remarks TEXT DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
             """
         )
         conn.execute("INSERT OR IGNORE INTO settings (id) VALUES (1);")
@@ -159,6 +188,10 @@ def init_db() -> None:
         party_count = conn.execute("SELECT COUNT(*) FROM parties").fetchone()[0]
         if count == 0 and party_count == 0:
             _seed_sample_data(conn)
+
+        inv_count = conn.execute("SELECT COUNT(*) FROM inventory_items").fetchone()[0]
+        if inv_count == 0:
+            _seed_inventory_data(conn)
     finally:
         conn.close()
 
@@ -1237,6 +1270,247 @@ def export_backup_json() -> dict[str, Any]:
             "settings": get_settings(),
             "parties": [row_to_dict(r) for r in conn.execute("SELECT * FROM parties ORDER BY id").fetchall()],
             "gate_passes": query_passes({}, include_items=True),
+            "inventory_items": [row_to_dict(r) for r in conn.execute("SELECT * FROM inventory_items ORDER BY id").fetchall()],
+            "inventory_txns": [row_to_dict(r) for r in conn.execute("SELECT * FROM inventory_txns ORDER BY id").fetchall()],
         }
+    finally:
+        conn.close()
+
+
+# ---------------- Inventory Module ----------------
+def _seed_inventory_data(conn: sqlite3.Connection) -> None:
+    """Seed realistic sample IMET inventory stock items on first setup."""
+    today = datetime.now().date()
+    d = lambda offset: (today + timedelta(days=offset)).isoformat()
+    sample_items = [
+        ("EL-501", "AC Servo Drive 1.5kW", "Electrical", "8504", "NOS", 8, 3, 32000.0, "Rack A-1", "Delta / Yaskawa compatible"),
+        ("MNT-302", "Rexroth Axial Piston Pump A10VSO", "Hydraulic", "8413", "NOS", 2, 3, 68000.0, "Rack B-4", "Low stock — reorder soon"),
+        ("CAB-104", "PVC Cable Duct 60x80 200mm", "Electrical", "3925", "EA", 42, 15, 50.0, "Bin C-12", "With cover"),
+        ("CAB-108", "PVC Cable Duct 45x45 200mm", "Electrical", "3925", "EA", 6, 10, 50.0, "Bin C-14", "Low stock"),
+        ("MEC-210", "Linear Guide Rail HGR25 (1m)", "Mechanical", "8482", "PCS", 14, 5, 4800.0, "Rack D-2", "Hiwin standard"),
+        ("SEN-044", "Inductive Proximity Sensor M12", "Sensors", "8536", "PCS", 0, 8, 650.0, "Drawer E-3", "Out of stock — urgent"),
+        ("TL-019", "Carbide End Mill 10mm", "Tooling", "8207", "PCS", 22, 6, 1250.0, "Tool Crib T-1", "4-flute coated"),
+        ("PNU-088", "Solenoid Valve 5/2 Way 24V DC", "Pneumatic", "8481", "NOS", 3, 5, 1850.0, "Rack F-1", "SMC / Festo"),
+    ]
+    item_ids: list[int] = []
+    for row in sample_items:
+        cur = conn.execute(
+            """
+            INSERT INTO inventory_items (item_code, item_name, category, hsn_sac, unit, current_qty, min_qty, rate, location, remarks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            row,
+        )
+        item_ids.append(int(cur.lastrowid))
+
+    sample_txns = [
+        (item_ids[0], "IN", 5, "GRN-2026-041", "Store", "Amit Joshi", d(-12), "Monthly procurement"),
+        (item_ids[0], "OUT", 2, "ISS-2026-102", "Assembly", "Karan Gill", d(-5), "Panel assembly line 2"),
+        (item_ids[2], "IN", 30, "CHL012548", "Store", "Rajesh Sharma", d(-3), "Received from Trinity Touch"),
+        (item_ids[4], "OUT", 4, "ISS-2026-114", "Production", "Deepak Verma", d(-2), "CNC fixture retrofit"),
+        (item_ids[5], "OUT", 6, "ISS-2026-119", "Maintenance", "Anil Verma", d(-1), "Sensor replacement"),
+        (item_ids[6], "IN", 10, "GRN-2026-052", "Store", "Amit Joshi", d(0), "Tool crib replenishment"),
+    ]
+    for t in sample_txns:
+        conn.execute(
+            """
+            INSERT INTO inventory_txns (item_id, txn_type, qty, ref_no, department, person_name, txn_date, remarks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            t,
+        )
+    conn.commit()
+
+
+def _enrich_inv_item(row: dict[str, Any]) -> dict[str, Any]:
+    qty = float(row.get("current_qty") or 0)
+    min_q = float(row.get("min_qty") or 0)
+    rate = float(row.get("rate") or 0)
+    row["stock_value"] = round(qty * rate, 2)
+    if qty <= 0:
+        row["stock_status"] = "Out of Stock"
+    elif qty <= min_q:
+        row["stock_status"] = "Low Stock"
+    else:
+        row["stock_status"] = "In Stock"
+    return row
+
+
+def list_inventory_items(search: str = "", category: str = "ALL", stock_filter: str = "ALL") -> list[dict[str, Any]]:
+    conn = get_connection()
+    try:
+        rows = [_enrich_inv_item(row_to_dict(r)) for r in conn.execute("SELECT * FROM inventory_items ORDER BY updated_at DESC, id DESC").fetchall()]
+        q = (search or "").strip().lower()
+        out = []
+        for r in rows:
+            if category and category != "ALL" and str(r.get("category") or "").lower() != category.lower():
+                continue
+            if stock_filter == "LOW" and r["stock_status"] not in ("Low Stock", "Out of Stock"):
+                continue
+            if stock_filter == "OUT" and r["stock_status"] != "Out of Stock":
+                continue
+            if stock_filter == "OK" and r["stock_status"] != "In Stock":
+                continue
+            if q:
+                hay = " ".join(str(r.get(k) or "") for k in ("item_code", "item_name", "category", "location", "hsn_sac")).lower()
+                if q not in hay:
+                    continue
+            out.append(r)
+        return out
+    finally:
+        conn.close()
+
+
+def list_inventory_txns(search: str = "", txn_type: str = "ALL") -> list[dict[str, Any]]:
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT t.*, i.item_code, i.item_name, i.unit
+            FROM inventory_txns t
+            JOIN inventory_items i ON i.id = t.item_id
+            ORDER BY t.txn_date DESC, t.id DESC
+            LIMIT 200
+        """
+        rows = [row_to_dict(r) for r in conn.execute(sql).fetchall()]
+        q = (search or "").strip().lower()
+        out = []
+        for r in rows:
+            if txn_type in ("IN", "OUT") and r.get("txn_type") != txn_type:
+                continue
+            if q:
+                hay = " ".join(str(r.get(k) or "") for k in ("item_code", "item_name", "ref_no", "department", "person_name", "remarks")).lower()
+                if q not in hay:
+                    continue
+            out.append(r)
+        return out
+    finally:
+        conn.close()
+
+
+def get_inventory_summary() -> dict[str, Any]:
+    items = list_inventory_items()
+    txns = list_inventory_txns()
+    total_items = len(items)
+    in_stock = sum(1 for i in items if i["stock_status"] == "In Stock")
+    low_stock = sum(1 for i in items if i["stock_status"] == "Low Stock")
+    out_of_stock = sum(1 for i in items if i["stock_status"] == "Out of Stock")
+    total_qty = round(sum(float(i.get("current_qty") or 0) for i in items), 2)
+    total_value = round(sum(float(i.get("stock_value") or 0) for i in items), 2)
+    in_txns = sum(1 for t in txns if t.get("txn_type") == "IN")
+    out_txns = sum(1 for t in txns if t.get("txn_type") == "OUT")
+    categories = sorted({str(i.get("category") or "General") for i in items})
+    return {
+        "kpis": {
+            "total_items": total_items,
+            "in_stock_count": in_stock,
+            "low_stock_count": low_stock,
+            "out_of_stock_count": out_of_stock,
+            "low_or_out_count": low_stock + out_of_stock,
+            "total_qty": total_qty,
+            "total_value": total_value,
+            "in_txn_count": in_txns,
+            "out_txn_count": out_txns,
+            "total_txn_count": len(txns),
+        },
+        "categories": categories,
+        "recent_txns": txns[:12],
+    }
+
+
+def save_inventory_item(payload: dict[str, Any], item_id: int | None = None) -> dict[str, Any]:
+    item_code = (payload.get("item_code") or "").strip()
+    item_name = (payload.get("item_name") or "").strip()
+    if not item_name:
+        raise ValueError("Item name is required.")
+    if not item_code:
+        item_code = f"ITM-{datetime.now().strftime('%H%M%S')}"
+    category = (payload.get("category") or "General").strip()
+    hsn_sac = (payload.get("hsn_sac") or "").strip()
+    unit = (payload.get("unit") or "PCS").strip().upper()
+    current_qty = max(0.0, float(payload.get("current_qty") or 0))
+    min_qty = max(0.0, float(payload.get("min_qty") or 0))
+    rate = max(0.0, float(payload.get("rate") or 0))
+    location = (payload.get("location") or "Main Store").strip()
+    remarks = (payload.get("remarks") or "").strip()
+
+    conn = get_connection()
+    try:
+        if item_id:
+            conn.execute(
+                """
+                UPDATE inventory_items
+                SET item_code = ?, item_name = ?, category = ?, hsn_sac = ?, unit = ?,
+                    current_qty = ?, min_qty = ?, rate = ?, location = ?, remarks = ?,
+                    updated_at = datetime('now', 'localtime')
+                WHERE id = ?
+                """,
+                (item_code, item_name, category, hsn_sac, unit, current_qty, min_qty, rate, location, remarks, item_id),
+            )
+            target_id = item_id
+        else:
+            cur = conn.execute(
+                """
+                INSERT INTO inventory_items (item_code, item_name, category, hsn_sac, unit, current_qty, min_qty, rate, location, remarks)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (item_code, item_name, category, hsn_sac, unit, current_qty, min_qty, rate, location, remarks),
+            )
+            target_id = int(cur.lastrowid)
+            if current_qty > 0:
+                conn.execute(
+                    """
+                    INSERT INTO inventory_txns (item_id, txn_type, qty, ref_no, department, person_name, txn_date, remarks)
+                    VALUES (?, 'IN', ?, 'OPENING', 'Store', '', ?, 'Opening stock balance')
+                    """,
+                    (target_id, current_qty, datetime.now().date().isoformat()),
+                )
+        conn.commit()
+        row = conn.execute("SELECT * FROM inventory_items WHERE id = ?", (target_id,)).fetchone()
+        return _enrich_inv_item(row_to_dict(row))
+    finally:
+        conn.close()
+
+
+def record_inventory_txn(item_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    txn_type = (payload.get("txn_type") or "IN").strip().upper()
+    if txn_type not in ("IN", "OUT"):
+        raise ValueError("Transaction type must be IN or OUT.")
+    qty = float(payload.get("qty") or 0)
+    if qty <= 0:
+        raise ValueError("Quantity must be greater than 0.")
+    ref_no = (payload.get("ref_no") or "").strip()
+    department = (payload.get("department") or "").strip()
+    person_name = (payload.get("person_name") or "").strip()
+    txn_date = (payload.get("txn_date") or datetime.now().date().isoformat()).strip()
+    remarks = (payload.get("remarks") or "").strip()
+
+    conn = get_connection()
+    try:
+        item = conn.execute("SELECT * FROM inventory_items WHERE id = ?", (item_id,)).fetchone()
+        if not item:
+            raise ValueError("Inventory item not found.")
+        cur_qty = float(item["current_qty"] or 0)
+        new_qty = cur_qty + qty if txn_type == "IN" else cur_qty - qty
+        if new_qty < 0:
+            raise ValueError(f"Insufficient stock. Available: {cur_qty} {item['unit']}")
+
+        conn.execute(
+            """
+            UPDATE inventory_items
+            SET current_qty = ?, updated_at = datetime('now', 'localtime')
+            WHERE id = ?
+            """,
+            (round(new_qty, 3), item_id),
+        )
+        conn.execute(
+            """
+            INSERT INTO inventory_txns (item_id, txn_type, qty, ref_no, department, person_name, txn_date, remarks)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (item_id, txn_type, qty, ref_no, department, person_name, txn_date, remarks),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM inventory_items WHERE id = ?", (item_id,)).fetchone()
+        return _enrich_inv_item(row_to_dict(updated))
     finally:
         conn.close()

@@ -2177,6 +2177,10 @@ html[data-theme="dark"] .report-dropdown-item {
   gap: 4px;
 }
 
+.nav-group + .nav-group {
+  margin-top: 10px;
+}
+
 .nav-group-toggle {
   width: 100%;
   display: flex;

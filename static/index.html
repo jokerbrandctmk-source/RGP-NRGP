@@ -114,6 +114,47 @@
             </button>
           </div>
         </div>
+
+        <div class="nav-group" id="inventoryNavGroup">
+          <button type="button" class="nav-group-toggle" id="inventoryGroupToggle" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+            <span>Inventory</span>
+            <span class="nav-badge" id="navInvLowBadge">0</span>
+            <svg class="nav-group-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-tab="inv-dashboard">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>Inventory Dashboard</span>
+            </button>
+            <button class="nav-item" data-tab="inv-items">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              </svg>
+              <span>Stock Items</span>
+            </button>
+            <button class="nav-item" data-tab="inv-txns">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <polyline points="17 1 21 5 17 9" />
+                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                <polyline points="7 23 3 19 7 15" />
+                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+              </svg>
+              <span>Stock In / Out</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </aside>
 
@@ -444,6 +485,87 @@
                   (.xlsx)</button>
               </div>
             </div>
+          </div>
+        </section>
+        <!-- VIEW 6: INVENTORY DASHBOARD -->
+        <section class="view" id="view-inv-dashboard">
+          <div class="dashboard-split-layout">
+            <div class="dashboard-cards-stack">
+              <div id="invStatusCardWrap"></div>
+              <div id="invMovementCardWrap"></div>
+            </div>
+            <div class="dashboard-detail-col">
+              <div class="card dashboard-detail-panel" id="invDetailPanel">
+                <div class="empty-state">Select any card tile on the left to view live inventory details here.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: INVENTORY STOCK ITEMS -->
+        <section class="view" id="view-inv-items">
+          <div class="card filter-card">
+            <div class="filter-bar">
+              <div class="segmented" id="invStockSegments">
+                <button class="seg-btn active" data-invfilter="ALL">All Items</button>
+                <button class="seg-btn" data-invfilter="OK">In Stock</button>
+                <button class="seg-btn" data-invfilter="LOW">Low / Out</button>
+                <button class="seg-btn" data-invfilter="OUT">Out of Stock</button>
+              </div>
+              <div class="filter-inputs">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input type="text" id="invSearchInput" placeholder="Search code, item, category, rack..." />
+                </div>
+                <select id="invCategoryFilter" class="input-sm">
+                  <option value="ALL">All Categories</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="addInvItemBtn">+ Add Item</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Inventory Stock Register</h2>
+                <p class="card-desc" id="invCountLabel">Showing 0 items</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="invItemsTableWrap"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 8: INVENTORY STOCK IN / OUT LOGS -->
+        <section class="view" id="view-inv-txns">
+          <div class="card filter-card">
+            <div class="filter-bar">
+              <div class="segmented" id="invTxnSegments">
+                <button class="seg-btn active" data-txntype="ALL">All Movement</button>
+                <button class="seg-btn" data-txntype="IN">Stock In</button>
+                <button class="seg-btn" data-txntype="OUT">Stock Out</button>
+              </div>
+              <div class="filter-inputs">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input type="text" id="invTxnSearchInput" placeholder="Search item, ref no, dept, person..." />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Stock In / Out Ledger</h2>
+                <p class="card-desc" id="invTxnCountLabel">Showing 0 entries</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="invTxnsTableWrap"></div>
           </div>
         </section>
       </main>
@@ -801,6 +923,120 @@
         <button type="button" class="btn btn-secondary btn-sm" id="notifViewRegisterBtn">Open Pending Register</button>
         <button type="button" class="btn btn-ghost btn-sm" data-close="notifModal">Close</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD INVENTORY ITEM -->
+  <div class="modal-backdrop" id="invItemModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3>Add Inventory Item</h3>
+          <p class="modal-sub">Add a new material/component to local store stock</p>
+        </div>
+        <button class="icon-btn" data-close="invItemModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="invItemForm" class="modal-body">
+        <div class="form-grid cols-2">
+          <div class="field">
+            <label for="invCode">Item Code *</label>
+            <input type="text" id="invCode" required placeholder="e.g. EL-505" />
+          </div>
+          <div class="field">
+            <label for="invCategory">Category</label>
+            <input type="text" id="invCategory" placeholder="Electrical / Mechanical / Tooling" value="General" />
+          </div>
+          <div class="field col-span-2">
+            <label for="invName">Item Name *</label>
+            <input type="text" id="invName" required placeholder="Full item description" />
+          </div>
+          <div class="field">
+            <label for="invHsn">HSN / SAC</label>
+            <input type="text" id="invHsn" placeholder="e.g. 8504" />
+          </div>
+          <div class="field">
+            <label for="invUnit">Unit *</label>
+            <input type="text" id="invUnit" required value="PCS" />
+          </div>
+          <div class="field">
+            <label for="invQty">Opening Qty *</label>
+            <input type="number" id="invQty" step="any" min="0" required value="0" />
+          </div>
+          <div class="field">
+            <label for="invMinQty">Min Stock Alert Qty</label>
+            <input type="number" id="invMinQty" step="any" min="0" value="5" />
+          </div>
+          <div class="field">
+            <label for="invRate">Unit Rate (Rs.)</label>
+            <input type="number" id="invRate" step="any" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label for="invLocation">Rack / Bin Location</label>
+            <input type="text" id="invLocation" placeholder="Rack A-1 / Bin C-12" value="Main Store" />
+          </div>
+          <div class="field col-span-2">
+            <label for="invRemarks">Remarks</label>
+            <input type="text" id="invRemarks" placeholder="Optional notes" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="invItemModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Stock Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: STOCK IN / OUT -->
+  <div class="modal-backdrop" id="invTxnModal">
+    <div class="modal modal-sm" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="invTxnModalTitle">Record Stock Movement</h3>
+          <p class="modal-sub" id="invTxnModalSub">Item</p>
+        </div>
+        <button class="icon-btn" data-close="invTxnModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="invTxnForm" class="modal-body">
+        <input type="hidden" id="invTxnItemId" />
+        <div class="form-grid cols-2">
+          <div class="field">
+            <label for="invTxnType">Movement Type *</label>
+            <select id="invTxnType" required>
+              <option value="IN">Stock In (+ Add)</option>
+              <option value="OUT">Stock Out (- Issue)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="invTxnQty">Quantity *</label>
+            <input type="number" id="invTxnQty" step="any" min="0.01" required placeholder="Qty" />
+          </div>
+          <div class="field">
+            <label for="invTxnDate">Date *</label>
+            <input type="date" id="invTxnDate" required />
+          </div>
+          <div class="field">
+            <label for="invTxnRef">Ref / GRN / Challan No.</label>
+            <input type="text" id="invTxnRef" placeholder="GRN / ISS / CHL No." />
+          </div>
+          <div class="field">
+            <label for="invTxnDept">Department</label>
+            <input type="text" id="invTxnDept" placeholder="Store / Production / Assembly" />
+          </div>
+          <div class="field">
+            <label for="invTxnPerson">Person Name</label>
+            <input type="text" id="invTxnPerson" placeholder="Issued/Received by" />
+          </div>
+          <div class="field col-span-2">
+            <label for="invTxnRemarks">Remarks</label>
+            <input type="text" id="invTxnRemarks" placeholder="Optional notes" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="invTxnModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Movement</button>
+        </div>
+      </form>
     </div>
   </div>
 

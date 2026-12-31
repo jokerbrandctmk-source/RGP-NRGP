@@ -159,6 +159,34 @@ class GatePassHandler(BaseHTTPRequestHandler):
             if path == "/api/settings":
                 return self._send_json(HTTPStatus.OK, db.get_settings())
 
+            if path == "/api/inventory/dashboard":
+                return self._send_json(HTTPStatus.OK, db.get_inventory_summary())
+
+            if path == "/api/inventory/items":
+                qs = parse_qs(parsed.query)
+                return self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "items": db.list_inventory_items(
+                            search=qs.get("search", [""])[0],
+                            category=qs.get("category", ["ALL"])[0],
+                            stock_filter=qs.get("stock_filter", ["ALL"])[0],
+                        )
+                    },
+                )
+
+            if path == "/api/inventory/txns":
+                qs = parse_qs(parsed.query)
+                return self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "txns": db.list_inventory_txns(
+                            search=qs.get("search", [""])[0],
+                            txn_type=qs.get("txn_type", ["ALL"])[0],
+                        )
+                    },
+                )
+
             return self._serve_static(path)
 
         except Exception as exc:
@@ -193,6 +221,16 @@ class GatePassHandler(BaseHTTPRequestHandler):
                 party = db.save_party(payload, party_id=None)
                 return self._send_json(HTTPStatus.CREATED, party)
 
+            if path == "/api/inventory/items":
+                item = db.save_inventory_item(payload, item_id=None)
+                return self._send_json(HTTPStatus.CREATED, item)
+
+            if path.startswith("/api/inventory/items/") and path.endswith("/txn"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 5 and parts[3].isdigit():
+                    updated = db.record_inventory_txn(int(parts[3]), payload)
+                    return self._send_json(HTTPStatus.OK, updated)
+
             return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint not found"})
         except ValueError as exc:
             return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
@@ -222,6 +260,12 @@ class GatePassHandler(BaseHTTPRequestHandler):
             if path == "/api/settings":
                 updated = db.update_settings(payload)
                 return self._send_json(HTTPStatus.OK, updated)
+
+            if path.startswith("/api/inventory/items/"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 4 and parts[3].isdigit():
+                    updated = db.save_inventory_item(payload, item_id=int(parts[3]))
+                    return self._send_json(HTTPStatus.OK, updated)
 
             return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint not found"})
         except ValueError as exc:

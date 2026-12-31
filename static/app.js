@@ -32,6 +32,9 @@ const TAB_META = {
   gallery: ["Scanned Documents Gallery", "All scanned gate pass images and PDFs saved automatically"],
   parties: ["Parties & Vendors", "Manage vendors, job workers, service centers, and transporters"],
   settings: ["Settings & Backup", "Organization profile, gate pass numbering, and database backup"],
+  "inv-dashboard": ["Inventory Dashboard", "Real-time overview of store stock, low-stock alerts & movement"],
+  "inv-items": ["Inventory Stock Items", "Manage store materials, opening balances, and stock IN / OUT"],
+  "inv-txns": ["Stock In / Out Ledger", "Complete movement history of inward & outward store stock"],
 };
 
 // ---------------- Utilities ----------------
@@ -141,6 +144,9 @@ function switchTab(tab) {
   if (tab === "gallery") renderGallery();
   if (tab === "parties") loadParties();
   if (tab === "settings") loadSettingsForm();
+  if (tab === "inv-dashboard") loadInvDashboard();
+  if (tab === "inv-items") loadInvItems();
+  if (tab === "inv-txns") loadInvTxns();
 }
 
 // ---------------- Dashboard (Aviro Layout & Visuals, Same ERP Data) ----------------
@@ -1751,6 +1757,18 @@ function initEvents() {
     });
   }
 
+  // Separate Inventory sidebar group toggle
+  const invGroupToggle = document.getElementById("inventoryGroupToggle");
+  const invGroup = document.getElementById("inventoryNavGroup");
+  if (invGroupToggle && invGroup) {
+    invGroupToggle.addEventListener("click", () => {
+      const isOpen = invGroup.classList.toggle("open");
+      invGroupToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+  }
+
+  initInventoryEvents();
+
   // Gallery scan button
   const galleryScanBtn = document.getElementById("galleryScanBtn");
   if (galleryScanBtn) {
@@ -3042,6 +3060,448 @@ function initOfflinePwa() {
   }
 }
 
+// ---------------- Inventory Module ----------------
+state.invFilters = { stock_filter: "ALL", category: "ALL", search: "" };
+state.invTxnFilters = { txn_type: "ALL", search: "" };
+state.selectedInvTile = "inv_total";
+
+function updateInvBadge(lowCount) {
+  const b = document.getElementById("navInvLowBadge");
+  if (b) b.textContent = String(lowCount || 0);
+}
+
+async function loadInvDashboard() {
+  try {
+    const data = await api("/api/inventory/dashboard");
+    const k = data.kpis || {};
+    updateInvBadge(k.low_or_out_count || 0);
+
+    const statusWrap = document.getElementById("invStatusCardWrap");
+    if (statusWrap) {
+      const totalWave = [2, 3, 4, 5, Math.max(1, k.total_items - 1), k.total_items || 0];
+      const lowWave = [0, 1, 1, 2, Math.max(0, k.low_or_out_count - 1), k.low_or_out_count || 0];
+      const okWave = [1, 2, 2, 3, Math.max(0, k.in_stock_count - 1), k.in_stock_count || 0];
+      statusWrap.innerHTML = `
+        <div class="status-pair-grid">
+          <div class="card rgp-status-card">
+            <div class="card-head rgp-status-head">
+              <h2 class="card-title">Inventory Status</h2>
+              <p class="card-desc">Total, low stock and healthy in-stock store items</p>
+            </div>
+            <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-total" data-inv-tile="inv_total" onclick="selectInvTile('inv_total', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot total"></span>
+                  <span>Total Items</span>
+                </div>
+                <div class="rgp-status-val">${k.total_items ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(totalWave, false, "inv_b")}</div>
+                <div class="rgp-status-meta">${fmtQty(k.total_qty || 0)} total units</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-open" data-inv-tile="inv_low" onclick="selectInvTile('inv_low', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot open"></span>
+                  <span>Low / Out</span>
+                </div>
+                <div class="rgp-status-val">${k.low_or_out_count ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(lowWave, false, "inv_r")}</div>
+                <div class="rgp-status-meta">${k.out_of_stock_count ?? 0} out of stock</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-close" data-inv-tile="inv_ok" onclick="selectInvTile('inv_ok', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot close"></span>
+                  <span>In Stock</span>
+                </div>
+                <div class="rgp-status-val">${k.in_stock_count ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(okWave, false, "inv_g")}</div>
+                <div class="rgp-status-meta">Healthy level</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const moveWrap = document.getElementById("invMovementCardWrap");
+    if (moveWrap) {
+      const allWave = [1, 2, 3, 4, Math.max(1, (k.total_txn_count || 0) - 1), k.total_txn_count || 0];
+      const outWave = [0, 1, 1, 2, Math.max(0, (k.out_txn_count || 0) - 1), k.out_txn_count || 0];
+      const inWave = [1, 1, 2, 2, Math.max(0, (k.in_txn_count || 0) - 1), k.in_txn_count || 0];
+      moveWrap.innerHTML = `
+        <div class="status-pair-grid">
+          <div class="card rgp-status-card">
+            <div class="card-head rgp-status-head">
+              <h2 class="card-title">Stock Movement</h2>
+              <p class="card-desc">Live stock valuation with inward &amp; outward entries</p>
+            </div>
+            <div class="rgp-status-split">
+              <button type="button" class="rgp-status-item is-total" data-inv-tile="inv_txn_all" onclick="selectInvTile('inv_txn_all', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot total"></span>
+                  <span>All Logs</span>
+                </div>
+                <div class="rgp-status-val">${k.total_txn_count ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(allWave, false, "inv_tb")}</div>
+                <div class="rgp-status-meta">${fmtMoney(k.total_value || 0)}</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-open" data-inv-tile="inv_txn_out" onclick="selectInvTile('inv_txn_out', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot open"></span>
+                  <span>Stock Out</span>
+                </div>
+                <div class="rgp-status-val">${k.out_txn_count ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(outWave, false, "inv_tr")}</div>
+                <div class="rgp-status-meta">Issued to dept.</div>
+              </button>
+              <div class="rgp-status-divider" aria-hidden="true"></div>
+              <button type="button" class="rgp-status-item is-close" data-inv-tile="inv_txn_in" onclick="selectInvTile('inv_txn_in', this)">
+                <div class="rgp-status-label">
+                  <span class="rgp-status-dot close"></span>
+                  <span>Stock In</span>
+                </div>
+                <div class="rgp-status-val">${k.in_txn_count ?? 0}</div>
+                <div class="rgp-status-spark">${buildSparklineSvg(inWave, false, "inv_tg")}</div>
+                <div class="rgp-status-meta">Received in store</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const activeTile = state.selectedInvTile || "inv_total";
+    const activeBtn = document.querySelector(`[data-inv-tile="${activeTile}"]`);
+    selectInvTile(activeTile, activeBtn);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.selectInvTile = async function (key, btnEl) {
+  state.selectedInvTile = key;
+  document.querySelectorAll("[data-inv-tile]").forEach((b) => b.classList.remove("is-selected"));
+  if (btnEl) btnEl.classList.add("is-selected");
+
+  const panel = document.getElementById("invDetailPanel");
+  if (!panel) return;
+
+  const isTxn = key.startsWith("inv_txn_");
+  const meta = {
+    inv_total: { title: "All Stock Items", sub: "Complete store inventory", tone: "total", filter: "ALL" },
+    inv_low: { title: "Low / Out of Stock", sub: "Items needing reorder", tone: "open", filter: "LOW" },
+    inv_ok: { title: "Healthy In-Stock Items", sub: "Above minimum stock alert", tone: "close", filter: "OK" },
+    inv_txn_all: { title: "All Stock Movements", sub: "Latest IN & OUT store ledger", tone: "total", filter: "ALL" },
+    inv_txn_out: { title: "Stock Out Entries", sub: "Material issued from store", tone: "open", filter: "OUT" },
+    inv_txn_in: { title: "Stock In Entries", sub: "Material received into store", tone: "close", filter: "IN" },
+  }[key] || { title: "Inventory Details", sub: "", tone: "total", filter: "ALL" };
+
+  try {
+    if (isTxn) {
+      const res = await api(`/api/inventory/txns?txn_type=${encodeURIComponent(meta.filter)}`);
+      const rows = res.txns || [];
+      const rowsHtml = rows.length
+        ? rows.map((t) => `
+          <div class="ddp-row" onclick="switchTab('inv-txns')">
+            <div class="ddp-row-main">
+              <div class="ddp-row-title">${esc(t.item_code)} &bull; ${esc(t.item_name)}</div>
+              <div class="ddp-row-sub">${esc(t.txn_date || "-")}${t.department ? ` &bull; ${esc(t.department)}` : ""}${t.ref_no ? ` &bull; ${esc(t.ref_no)}` : ""}</div>
+            </div>
+            <div class="ddp-row-right">
+              <div class="ddp-amount">${t.txn_type === "IN" ? "+" : "-"}${fmtQty(t.qty)} ${esc(t.unit || "")}</div>
+              <span class="ddp-count-pill ${t.txn_type === "IN" ? "close" : "open"}">${esc(t.txn_type)}</span>
+            </div>
+          </div>`).join("")
+        : `<div class="empty-state">No movement entries yet.</div>`;
+
+      panel.innerHTML = `
+        <div class="ddp-head">
+          <div class="ddp-title-wrap">
+            <span class="rgp-status-dot ${meta.tone}"></span>
+            <div>
+              <h3 class="ddp-title">${esc(meta.title)}</h3>
+              <p class="ddp-sub">${esc(meta.sub)}</p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="ddp-count-pill ${meta.tone}">${rows.length}</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('inv-txns')">Full Ledger &rarr;</button>
+          </div>
+        </div>
+        <div class="ddp-list">${rowsHtml}</div>`;
+      return;
+    }
+
+    const res = await api(`/api/inventory/items?stock_filter=${encodeURIComponent(meta.filter)}`);
+    const items = res.items || [];
+    const rowsHtml = items.length
+      ? items.map((it) => {
+          const stCls = it.stock_status === "In Stock" ? "close" : "open";
+          return `
+            <div class="ddp-row" onclick="openInvTxnModal(${it.id}, '${esc(it.item_code).replace(/'/g, "\\'")}', '${esc(it.item_name).replace(/'/g, "\\'")}', '${esc(it.unit).replace(/'/g, "\\'")}', ${Number(it.current_qty || 0)})">
+              <div class="ddp-row-main">
+                <div class="ddp-row-title mono">${esc(it.item_code)} &bull; ${esc(it.item_name)}</div>
+                <div class="ddp-row-sub">${esc(it.category || "General")} &bull; ${esc(it.location || "Main Store")} &bull; Min ${fmtQty(it.min_qty)}</div>
+              </div>
+              <div class="ddp-row-right">
+                <div class="ddp-amount">${fmtQty(it.current_qty)} ${esc(it.unit)}</div>
+                <span class="ddp-count-pill ${stCls}">${esc(it.stock_status)}</span>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="empty-state">No inventory items found in this category.</div>`;
+
+    panel.innerHTML = `
+      <div class="ddp-head">
+        <div class="ddp-title-wrap">
+          <span class="rgp-status-dot ${meta.tone}"></span>
+          <div>
+            <h3 class="ddp-title">${esc(meta.title)}</h3>
+            <p class="ddp-sub">${esc(meta.sub)}</p>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ddp-count-pill ${meta.tone}">${items.length}</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openAddInvItemModal()">+ Add Item</button>
+        </div>
+      </div>
+      <div class="ddp-list">${rowsHtml}</div>`;
+  } catch (err) {
+    panel.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
+  }
+};
+
+async function loadInvItems() {
+  try {
+    const qs = new URLSearchParams({
+      search: state.invFilters.search || "",
+      category: state.invFilters.category || "ALL",
+      stock_filter: state.invFilters.stock_filter || "ALL",
+    });
+    const res = await api(`/api/inventory/items?${qs.toString()}`);
+    const items = res.items || [];
+    const label = document.getElementById("invCountLabel");
+    if (label) label.textContent = `Showing ${items.length} item${items.length === 1 ? "" : "s"}`;
+
+    const catSel = document.getElementById("invCategoryFilter");
+    if (catSel && catSel.options.length <= 1) {
+      const cats = [...new Set(items.map((i) => i.category || "General"))].sort();
+      cats.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        catSel.appendChild(opt);
+      });
+    }
+
+    const wrap = document.getElementById("invItemsTableWrap");
+    if (!wrap) return;
+    if (!items.length) {
+      wrap.innerHTML = `<div class="empty-state">No inventory items match the selected filter.</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Item Name</th>
+            <th>Category</th>
+            <th>Location</th>
+            <th class="num">Qty</th>
+            <th class="num">Min</th>
+            <th class="num">Value</th>
+            <th>Status</th>
+            <th class="num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it) => {
+            const pillCls = it.stock_status === "In Stock" ? "st-returned" : "st-overdue";
+            return `
+              <tr>
+                <td class="mono">${esc(it.item_code)}</td>
+                <td><strong>${esc(it.item_name)}</strong></td>
+                <td>${esc(it.category || "General")}</td>
+                <td>${esc(it.location || "-")}</td>
+                <td class="num"><strong>${fmtQty(it.current_qty)}</strong> ${esc(it.unit)}</td>
+                <td class="num">${fmtQty(it.min_qty)}</td>
+                <td class="num">${fmtMoney(it.stock_value || 0)}</td>
+                <td><span class="status-pill ${pillCls}">${esc(it.stock_status)}</span></td>
+                <td class="num">
+                  <button class="act-btn" onclick="openInvTxnModal(${it.id}, '${esc(it.item_code).replace(/'/g, "\\'")}', '${esc(it.item_name).replace(/'/g, "\\'")}', '${esc(it.unit).replace(/'/g, "\\'")}', ${Number(it.current_qty || 0)})">In / Out</button>
+                </td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadInvTxns() {
+  try {
+    const qs = new URLSearchParams({
+      search: state.invTxnFilters.search || "",
+      txn_type: state.invTxnFilters.txn_type || "ALL",
+    });
+    const res = await api(`/api/inventory/txns?${qs.toString()}`);
+    const txns = res.txns || [];
+    const label = document.getElementById("invTxnCountLabel");
+    if (label) label.textContent = `Showing ${txns.length} movement entr${txns.length === 1 ? "y" : "ies"}`;
+
+    const wrap = document.getElementById("invTxnsTableWrap");
+    if (!wrap) return;
+    if (!txns.length) {
+      wrap.innerHTML = `<div class="empty-state">No stock movements recorded yet.</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Code</th>
+            <th>Item Name</th>
+            <th class="num">Qty</th>
+            <th>Ref No</th>
+            <th>Department</th>
+            <th>Person</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${txns.map((t) => `
+            <tr>
+              <td class="mono">${esc(t.txn_date || "-")}</td>
+              <td><span class="status-pill ${t.txn_type === "IN" ? "st-returned" : "st-overdue"}">${esc(t.txn_type)}</span></td>
+              <td class="mono">${esc(t.item_code)}</td>
+              <td><strong>${esc(t.item_name)}</strong></td>
+              <td class="num"><strong>${t.txn_type === "IN" ? "+" : "-"}${fmtQty(t.qty)}</strong> ${esc(t.unit || "")}</td>
+              <td class="mono">${esc(t.ref_no || "-")}</td>
+              <td>${esc(t.department || "-")}</td>
+              <td>${esc(t.person_name || "-")}</td>
+              <td>${esc(t.remarks || "-")}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.openAddInvItemModal = function () {
+  const form = document.getElementById("invItemForm");
+  if (form) form.reset();
+  document.getElementById("invCategory").value = "General";
+  document.getElementById("invUnit").value = "PCS";
+  document.getElementById("invQty").value = "0";
+  document.getElementById("invMinQty").value = "5";
+  document.getElementById("invLocation").value = "Main Store";
+  openModal("invItemModal");
+};
+
+window.openInvTxnModal = function (itemId, code, name, unit, curQty) {
+  document.getElementById("invTxnForm").reset();
+  document.getElementById("invTxnItemId").value = String(itemId);
+  document.getElementById("invTxnDate").value = todayStr();
+  document.getElementById("invTxnModalTitle").textContent = "Record Stock In / Out";
+  document.getElementById("invTxnModalSub").textContent = `${code} — ${name} (Available: ${fmtQty(curQty)} ${unit})`;
+  openModal("invTxnModal");
+};
+
+function initInventoryEvents() {
+  document.getElementById("addInvItemBtn")?.addEventListener("click", openAddInvItemModal);
+
+  document.querySelectorAll("#invStockSegments .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#invStockSegments .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.invFilters.stock_filter = b.dataset.invfilter || "ALL";
+      loadInvItems();
+    });
+  });
+
+  document.getElementById("invCategoryFilter")?.addEventListener("change", (e) => {
+    state.invFilters.category = e.target.value;
+    loadInvItems();
+  });
+  document.getElementById("invSearchInput")?.addEventListener("input", (e) => {
+    state.invFilters.search = e.target.value;
+    loadInvItems();
+  });
+
+  document.querySelectorAll("#invTxnSegments .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#invTxnSegments .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.invTxnFilters.txn_type = b.dataset.txntype || "ALL";
+      loadInvTxns();
+    });
+  });
+  document.getElementById("invTxnSearchInput")?.addEventListener("input", (e) => {
+    state.invTxnFilters.search = e.target.value;
+    loadInvTxns();
+  });
+
+  document.getElementById("invItemForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/inventory/items", {
+        method: "POST",
+        body: JSON.stringify({
+          item_code: document.getElementById("invCode").value.trim(),
+          item_name: document.getElementById("invName").value.trim(),
+          category: document.getElementById("invCategory").value.trim(),
+          hsn_sac: document.getElementById("invHsn").value.trim(),
+          unit: document.getElementById("invUnit").value.trim(),
+          current_qty: Number(document.getElementById("invQty").value || 0),
+          min_qty: Number(document.getElementById("invMinQty").value || 0),
+          rate: Number(document.getElementById("invRate").value || 0),
+          location: document.getElementById("invLocation").value.trim(),
+          remarks: document.getElementById("invRemarks").value.trim(),
+        }),
+      });
+      closeModal("invItemModal");
+      showToast("Inventory item saved!");
+      if (state.activeTab === "inv-dashboard") loadInvDashboard();
+      if (state.activeTab === "inv-items") loadInvItems();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById("invTxnForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const itemId = document.getElementById("invTxnItemId").value;
+    try {
+      await api(`/api/inventory/items/${itemId}/txn`, {
+        method: "POST",
+        body: JSON.stringify({
+          txn_type: document.getElementById("invTxnType").value,
+          qty: Number(document.getElementById("invTxnQty").value || 0),
+          txn_date: document.getElementById("invTxnDate").value,
+          ref_no: document.getElementById("invTxnRef").value.trim(),
+          department: document.getElementById("invTxnDept").value.trim(),
+          person_name: document.getElementById("invTxnPerson").value.trim(),
+          remarks: document.getElementById("invTxnRemarks").value.trim(),
+        }),
+      });
+      closeModal("invTxnModal");
+      showToast("Stock movement recorded!");
+      if (state.activeTab === "inv-dashboard") loadInvDashboard();
+      if (state.activeTab === "inv-items") loadInvItems();
+      if (state.activeTab === "inv-txns") loadInvTxns();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+}
+
 (async function boot() {
   initOfflinePwa();
   populateStateOptions();
@@ -3050,6 +3510,7 @@ function initOfflinePwa() {
   initEvents();
   await loadSettings();
   await loadDashboard();
+  api("/api/inventory/dashboard").then((d) => updateInvBadge(d?.kpis?.low_or_out_count || 0)).catch(() => {});
   // Fire red popup alerts on startup when needed
   if (isUpdateReminderDue()) {
     showRedPopupAlert("Reminder: 15 days completed — please update your RGP/NRGP data!");
