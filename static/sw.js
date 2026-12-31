@@ -1,5 +1,5 @@
-const CACHE_NAME = "gateflow-erp-offline-v3";
-const API_CACHE = "gateflow-erp-api-v1";
+const CACHE_NAME = "gateflow-erp-offline-v4";
+const API_CACHE = "gateflow-erp-api-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -44,10 +44,21 @@ self.addEventListener("fetch", (event) => {
         .catch(() =>
           caches.match(req).then((cached) => {
             if (cached) return cached;
-            return new Response(
-              JSON.stringify({ error: "Offline mode — showing cached data. Connect to internet or use GateFlow Desktop Setup for full offline saving." }),
-              { status: 503, headers: { "Content-Type": "application/json" } }
-            );
+            // Fallback to cached response for same endpoint path (ignoring query filters)
+            return caches.match(url.pathname, { ignoreSearch: true }).then((baseCached) => {
+              if (baseCached) return baseCached;
+              // Return clean offline-safe JSON so the UI doesn't crash with a 503 error toast
+              let emptyBody = {};
+              if (url.pathname.includes("/passes")) emptyBody = { passes: [] };
+              else if (url.pathname.includes("/parties")) emptyBody = { parties: [] };
+              else if (url.pathname.includes("/inventory/items")) emptyBody = { items: [] };
+              else if (url.pathname.includes("/inventory/txns")) emptyBody = { txns: [] };
+              else if (url.pathname.includes("/inventory/dashboard")) emptyBody = { kpis: {}, categories: [], recent_txns: [] };
+              return new Response(JSON.stringify(emptyBody), {
+                status: 200,
+                headers: { "Content-Type": "application/json", "X-GateFlow-Offline": "1" },
+              });
+            });
           })
         )
     );
