@@ -262,7 +262,7 @@ function buildSingleHeroHtml(focus, mode) {
       </div>
       <div class="hero-meta-grid">
         <div class="hero-meta-item"><small>Issue Date</small><span>${esc(focus.issue_date)}</span></div>
-        <div class="hero-meta-item"><small>${isRgp ? "Expected Return" : "Consume Person"}</small><span>${esc(isRgp ? (focus.expected_return_date || "N/A") : (focus.consume_person || "-"))}</span></div>
+        <div class="hero-meta-item"><small>${isRgp ? "Expected Return" : "Concern Person"}</small><span>${esc(isRgp ? (focus.expected_return_date || "N/A") : (focus.consume_person || "-"))}</span></div>
         <div class="hero-meta-item"><small>Department</small><span>${esc(focus.department || "-")}</span></div>
         <div class="hero-meta-item"><small>Vehicle No</small><span>${esc(focus.vehicle_no || "-")}</span></div>
         <div class="hero-meta-item"><small>PO / Ref</small><span>${esc(focus.po_reference || "-")}</span></div>
@@ -1296,7 +1296,7 @@ window.openViewModal = async function (id) {
         <div class="challan-box">
           <h4>Dispatch &amp; Transport</h4>
           <div class="kv-line"><span>Department</span><span>${esc(gp.department || "-")}</span></div>
-          <div class="kv-line"><span>Consume Person</span><span>${esc(gp.consume_person || "-")}</span></div>
+          <div class="kv-line"><span>Concern Person</span><span>${esc(gp.consume_person || "-")}</span></div>
           <div class="kv-line"><span>Purpose</span><span>${esc(gp.purpose || "-")}</span></div>
           <div class="kv-line"><span>Ref No. (PO/Challan)</span><span class="mono">${esc(gp.po_reference || "-")}</span></div>
           <div class="kv-line"><span>Vehicle No</span><span class="mono">${esc(gp.vehicle_no || "-")}</span></div>

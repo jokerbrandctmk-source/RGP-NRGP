@@ -7,7 +7,7 @@ name, and a subtle centered IMET watermark.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,21 @@ def _fmt_num(val: float | int) -> str:
 def _fmt_qty(val: float | int) -> str:
     v = float(val)
     return f"{int(v)}" if abs(v - round(v)) < 1e-6 else f"{v:.2f}"
+
+
+def _fmt_date(val: str | None) -> str:
+    s = str(val or "").strip()
+    if not s or s == "-":
+        return "-"
+    try:
+        return datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d-%m-%Y")
+    except ValueError:
+        return s
+
+
+def _fmt_now_ist() -> str:
+    ist = timezone(timedelta(hours=5, minutes=30))
+    return datetime.now(ist).strftime("%d-%m-%Y %I:%M %p")
 
 
 def _trunc(text: str, max_chars: int) -> str:
@@ -142,10 +157,10 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
         rx = split_x + 8.0
         rows_info = [
             ("Gate Pass No", pass_data["pass_no"]),
-            ("Issue Date", pass_data["issue_date"]),
-            ("Expected Return Date" if ptype == "RGP" else "Status", (pass_data.get("expected_return_date") or "-") if ptype == "RGP" else pass_data.get("effective_status", "")),
+            ("Issue Date", _fmt_date(pass_data.get("issue_date"))),
+            ("Expected Return Date" if ptype == "RGP" else "Status", _fmt_date(pass_data.get("expected_return_date")) if ptype == "RGP" else pass_data.get("effective_status", "")),
             ("Department", _trunc(pass_data.get("department") or "-", 26)),
-            ("Consume Person", _trunc(pass_data.get("consume_person") or "-", 24)),
+            ("Concern Person", _trunc(pass_data.get("consume_person") or "-", 24)),
             ("Ref No (PO/Ch.)", _trunc(pass_data.get("po_reference") or "-", 24)),
             ("Purpose", _trunc(pass_data.get("purpose") or "-", 26)),
         ]
@@ -175,9 +190,23 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
     page.draw_line((mid_x, y), (mid_x, y + meta_h), color=LINE, width=0.7)
     page.draw_line((margin, y + 20), (page_w - margin, y + 20), color=LINE, width=0.7)
 
-    # Section labels (bold black text, no colored box fill)
-    page.insert_text((margin + 10, y + 13.5), "PARTNER DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
-    page.insert_text((mid_x + 10, y + 13.5), "TRANSPORT DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
+    # Section labels centered in their respective columns (bold black text, no fill)
+    page.insert_textbox(
+        pymupdf.Rect(margin + 2, y + 4, mid_x - 2, y + 19),
+        "PARTNER DETAILS",
+        fontsize=8.2,
+        fontname="hebo",
+        color=BLACK,
+        align=pymupdf.TEXT_ALIGN_CENTER,
+    )
+    page.insert_textbox(
+        pymupdf.Rect(mid_x + 2, y + 4, page_w - margin - 2, y + 19),
+        "TRANSPORT DETAILS",
+        fontsize=8.2,
+        fontname="hebo",
+        color=BLACK,
+        align=pymupdf.TEXT_ALIGN_CENTER,
+    )
 
     # Draw horizontal grid lines evenly across both columns
     for r_idx in range(1, row_count):
@@ -386,7 +415,7 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
     page.draw_line((margin, page_h - 24), (page_w - margin, page_h - 24), color=LINE_LIGHT, width=0.5)
     page.insert_text(
         (margin, page_h - 11),
-        f"{FULL_COMPANY_NAME}  |  Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+        f"{FULL_COMPANY_NAME}  |  Generated: {_fmt_now_ist()}",
         fontsize=7.2,
         fontname="helv",
         color=BLACK,
@@ -482,7 +511,7 @@ def generate_report_pdf(
         p.insert_text((tx, name_y + 12), report_title, fontsize=8.4, fontname="helv", color=DARK)
         p.insert_textbox(
             pymupdf.Rect(page_w - margin - 260, y + 8, page_w - margin, y + 42),
-            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}\nFilters: {_trunc(filter_str, 55)}",
+            f"Generated: {_fmt_now_ist()}\nFilters: {_trunc(filter_str, 55)}",
             fontsize=7.8,
             fontname="helv",
             color=DARK,
