@@ -2460,6 +2460,73 @@ async function makeCompressedThumb(file) {
   }
 }
 
+async function lookupExistingPassByNo(passNo) {
+  if (!passNo) return null;
+  try {
+    const clean = passNo.trim().toUpperCase();
+    const res = await api(`/api/passes?search=${encodeURIComponent(clean)}`);
+    const rows = res.rows || [];
+    const hit = rows.find((r) => String(r.pass_no || "").trim().toUpperCase() === clean);
+    if (!hit) return null;
+    const full = await api(`/api/passes/${hit.id}`);
+    return full && full.id ? full : null;
+  } catch {
+    return null;
+  }
+}
+
+function fillFormFromPassObject(gp) {
+  const ptype = gp.pass_type === "NRGP" ? "NRGP" : "RGP";
+  setFormType(ptype, false);
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el || val === undefined || val === null || val === "") return 0;
+    el.value = String(val);
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return 1;
+  };
+
+  let count = 0;
+  count += setVal("fPassNo", gp.pass_no);
+  count += setVal("fIssueDate", gp.issue_date);
+  if (ptype === "RGP") count += setVal("fExpReturnDate", gp.expected_return_date);
+  if (gp.department) {
+    setDepartmentValue(gp.department);
+    count += 1;
+  }
+  count += setVal("fConsumePerson", gp.consume_person);
+  count += setVal("fPoRef", gp.po_reference);
+  count += setVal("fPurpose", gp.purpose);
+  count += setVal("fPartyName", gp.party_name);
+  count += setVal("fPartyAddress", gp.party_address);
+  count += setVal("fPartyGstin", gp.party_gstin);
+  count += setVal("fPartyEmail", gp.party_email);
+  count += setVal("fPartyKindAttend", gp.party_kind_attend);
+  count += setVal("fPartyPhone", gp.party_phone);
+  if (gp.party_state_name) count += setVal("fPartyStateName", gp.party_state_name);
+  if (gp.party_state_code) count += setVal("fPartyStateCode", gp.party_state_code);
+  count += setVal("fVehicleNo", gp.vehicle_no);
+  count += setVal("fEwayNo", gp.eway_bill_no);
+  count += setVal("fDriverName", gp.driver_name);
+  count += setVal("fDriverPhone", gp.driver_phone);
+  if (gp.notes) setVal("fNotes", gp.notes);
+
+  if (Array.isArray(gp.items) && gp.items.length > 0) {
+    state.formItems = gp.items.map((it) => ({
+      item_code: it.item_code || "",
+      item_name: it.item_name || "",
+      hsn_sac: it.hsn_sac || "",
+      unit: it.unit || "PCS",
+      qty: Number(it.qty || 1),
+      rate: Number(it.rate || 0),
+      remarks: it.remarks || "",
+    }));
+    renderItemRows();
+  }
+  return count;
+}
+
 async function scanDocumentImage(file) {
   const statusEl = document.getElementById("docScanStatus");
   const btn = document.getElementById("docScanBtn");
@@ -2467,20 +2534,17 @@ async function scanDocumentImage(file) {
   const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
   const thumbUrl = isPdf ? "" : URL.createObjectURL(file);
 
-  const showStatus = (msg, cls = "", rawText = "") => {
+  const showStatus = (msg, cls = "") => {
     if (!statusEl) return;
     statusEl.className = `doc-scan-status${cls ? ` ${cls}` : ""}`;
     statusEl.style.display = "block";
     const thumbHtml = thumbUrl ? `<img src="${thumbUrl}" class="doc-scan-preview-thumb" alt="Scanned doc" />` : `<span class="rd-badge pdf" style="margin-right:8px;">PDF</span>`;
-    const rawHtml = rawText
-      ? `<details class="doc-scan-raw"><summary>View Scanned Text</summary><pre>${esc(rawText.slice(0, 2000))}</pre></details>`
-      : "";
-    statusEl.innerHTML = `${thumbHtml}<span>${esc(msg)}</span>${rawHtml}`;
+    statusEl.innerHTML = `${thumbHtml}<span>${esc(msg)}</span>`;
   };
 
   if (btn) btn.disabled = true;
   if (topBtn) topBtn.disabled = true;
-  showStatus(isPdf ? `Reading PDF "${file.name}"...` : `Enhancing "${file.name}" for clear scanning...`);
+  showStatus(isPdf ? `Reading PDF "${file.name}"...` : `Scanning "${file.name}"...`);
 
   try {
     let best = { text: "", confidence: 0, parsed: {}, fieldCount: 0 };
@@ -2520,7 +2584,7 @@ async function scanDocumentImage(file) {
 
       best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/2)", showStatus);
       if (best.fieldCount < 3 || best.confidence < 72 || best.text.trim().length < 40) {
-        const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing low-quality image (Pass 2/2)", showStatus);
+        const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing image (Pass 2/2)", showStatus);
         const mergedParsed = { ...best.parsed };
         Object.entries(p2.parsed).forEach(([k, v]) => {
           if (!mergedParsed[k] && v) mergedParsed[k] = v;
@@ -2541,75 +2605,90 @@ async function scanDocumentImage(file) {
     }
 
     if (!best.text.trim()) {
-      showStatus("No readable text found. Please upload a clearer photo or digital PDF.", "error");
+      showStatus("No readable text found. Please upload a clearer photo or PDF.", "error");
       return;
     }
 
     const parsed = best.parsed;
-    const fieldMap = {
-      pass_no: "fPassNo",
-      issue_date: "fIssueDate",
-      expected_return_date: "fExpReturnDate",
-      consume_person: "fConsumePerson",
-      po_reference: "fPoRef",
-      purpose: "fPurpose",
-      party_name: "fPartyName",
-      party_address: "fPartyAddress",
-      party_gstin: "fPartyGstin",
-      party_email: "fPartyEmail",
-      party_kind_attend: "fPartyKindAttend",
-      party_phone: "fPartyPhone",
-      vehicle_no: "fVehicleNo",
-      eway_bill_no: "fEwayBillNo",
-      driver_name: "fDriverName",
-      driver_phone: "fDriverPhone",
-    };
-
     let filledCount = 0;
-    Object.entries(fieldMap).forEach(([key, elId]) => {
-      if (!parsed[key]) return;
-      const el = document.getElementById(elId);
-      if (!el) return;
-      el.value = parsed[key];
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-      filledCount += 1;
-    });
+    let targetType = "RGP";
 
-    if (parsed.state_name && !parsed.party_gstin) {
-      const stateSel = document.getElementById("fPartyStateName");
-      if (stateSel) {
-        const opt = [...stateSel.options].find((o) =>
-          o.value.toLowerCase().includes(parsed.state_name.toLowerCase()) ||
-          parsed.state_name.toLowerCase().includes(o.value.toLowerCase())
-        );
-        if (opt && opt.value) {
-          stateSel.value = opt.value;
-          stateSel.dispatchEvent(new Event("change", { bubbles: true }));
-          filledCount += 1;
+    // Step 1: If scanned pass number matches an existing RGP/NRGP pass in database, fill ALL boxes directly!
+    const existingPass = parsed.pass_no ? await lookupExistingPassByNo(parsed.pass_no) : null;
+    if (existingPass) {
+      targetType = existingPass.pass_type === "NRGP" ? "NRGP" : "RGP";
+      filledCount = fillFormFromPassObject(existingPass);
+    } else {
+      // Step 2: Switch RGP / NRGP BEFORE filling fields so nothing gets cleared
+      if (parsed.pass_no && parsed.pass_no.startsWith("NRGP")) {
+        targetType = "NRGP";
+      } else if (parsed.pass_no && parsed.pass_no.startsWith("RGP")) {
+        targetType = "RGP";
+      } else if (parsed.detected_type) {
+        targetType = parsed.detected_type;
+      }
+      setFormType(targetType, false);
+
+      const fieldMap = {
+        pass_no: "fPassNo",
+        issue_date: "fIssueDate",
+        expected_return_date: "fExpReturnDate",
+        consume_person: "fConsumePerson",
+        po_reference: "fPoRef",
+        purpose: "fPurpose",
+        party_name: "fPartyName",
+        party_address: "fPartyAddress",
+        party_gstin: "fPartyGstin",
+        party_email: "fPartyEmail",
+        party_kind_attend: "fPartyKindAttend",
+        party_phone: "fPartyPhone",
+        vehicle_no: "fVehicleNo",
+        eway_bill_no: "fEwayNo",
+        driver_name: "fDriverName",
+        driver_phone: "fDriverPhone",
+      };
+
+      Object.entries(fieldMap).forEach(([key, elId]) => {
+        if (!parsed[key]) return;
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.value = parsed[key];
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        filledCount += 1;
+      });
+
+      // Match saved partner from cache if any GSTIN/email/phone/name matches
+      const matchedParty = (state.parties || []).find((pt) => {
+        if (parsed.party_gstin && String(pt.gstin || "").toUpperCase() === parsed.party_gstin.toUpperCase()) return true;
+        if (parsed.party_email && String(pt.email || "").toLowerCase() === parsed.party_email.toLowerCase()) return true;
+        if (parsed.party_phone && String(pt.phone || "").replace(/\D/g, "").endsWith(parsed.party_phone)) return true;
+        if (parsed.party_name && String(pt.name || "").toLowerCase().includes(parsed.party_name.toLowerCase())) return true;
+        return false;
+      });
+      if (matchedParty) {
+        applyPartyFields(matchedParty);
+        filledCount = Math.max(filledCount, 6);
+      }
+
+      if (parsed.state_name && !parsed.party_gstin) {
+        const stateSel = document.getElementById("fPartyStateName");
+        if (stateSel) {
+          const opt = [...stateSel.options].find((o) =>
+            o.value.toLowerCase().includes(parsed.state_name.toLowerCase()) ||
+            parsed.state_name.toLowerCase().includes(o.value.toLowerCase())
+          );
+          if (opt && opt.value) {
+            stateSel.value = opt.value;
+            stateSel.dispatchEvent(new Event("change", { bubbles: true }));
+            filledCount += 1;
+          }
         }
       }
-    }
 
-    if (parsed.department) {
-      const deptSel = document.getElementById("fDepartment");
-      const matchedOpt = [...deptSel.options].find((o) => o.value.toLowerCase() === parsed.department.toLowerCase());
-      if (matchedOpt) {
-        deptSel.value = matchedOpt.value;
-      } else {
-        deptSel.value = "Other";
-        const otherInp = document.getElementById("fDepartmentOther");
-        if (otherInp) otherInp.value = parsed.department;
+      if (parsed.department) {
+        setDepartmentValue(parsed.department);
+        filledCount += 1;
       }
-      deptSel.dispatchEvent(new Event("change", { bubbles: true }));
-      filledCount += 1;
-    }
-
-    if (parsed.pass_no && parsed.pass_no.startsWith("NRGP")) {
-      setFormType("NRGP", false);
-    } else if (parsed.pass_no && parsed.pass_no.startsWith("RGP")) {
-      setFormType("RGP", false);
-    } else if (parsed.detected_type) {
-      setFormType(parsed.detected_type, false);
     }
 
     // Save scanned image / PDF to Gallery automatically
@@ -2617,16 +2696,16 @@ async function scanDocumentImage(file) {
     saveToGallery({
       name: file.name,
       fileType: isPdf ? "pdf" : "image",
-      passNo: parsed.pass_no || document.getElementById("fPassNo")?.value || "-",
+      passNo: (existingPass && existingPass.pass_no) || parsed.pass_no || document.getElementById("fPassNo")?.value || "-",
       filledCount,
       dataUrl: savedThumb,
     });
 
     if (filledCount > 0) {
-      showStatus(`Document scanned! ${filledCount} field${filledCount > 1 ? "s" : ""} auto-filled & saved to Gallery.`, "success", best.text);
-      showToast(`Auto-filled ${filledCount} fields & saved to Gallery`);
+      showStatus(`${targetType} form auto-filled (${filledCount} fields) & saved to Gallery.`, "success");
+      showToast(`${targetType} auto-filled (${filledCount} fields)`);
     } else {
-      showStatus("Saved to Gallery, but fields couldn't match automatically. Check 'View Scanned Text' below.", "error", best.text);
+      showStatus("Saved to Gallery. Please upload a clearer photo so details can fill into the form.", "error");
     }
   } catch (err) {
     showStatus(err.message || "Document scan failed.", "error");
