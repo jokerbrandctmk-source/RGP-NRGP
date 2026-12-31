@@ -180,9 +180,17 @@
       <main class="content">
         <!-- VIEW 1: DASHBOARD -->
         <section class="view active" id="view-dashboard">
-          <div id="rgpStatusCardWrap"></div>
-
-          <div id="partnerStatusCardWrap"></div>
+          <div class="dashboard-split-layout">
+            <div class="dashboard-cards-stack">
+              <div id="rgpStatusCardWrap"></div>
+              <div id="partnerStatusCardWrap"></div>
+            </div>
+            <div class="dashboard-detail-col">
+              <div class="card dashboard-detail-panel" id="dashboardDetailPanel">
+                <div class="empty-state">Select <strong>Total</strong>, <strong>Open</strong>, or <strong>Close</strong> on any card to view details here.</div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- VIEW 2: GATE PASSES REGISTER -->

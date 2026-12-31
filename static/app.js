@@ -430,7 +430,7 @@ async function loadDashboard() {
               <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
-              <button type="button" class="rgp-status-item is-total" onclick="switchTab('parties');">
+              <button type="button" class="rgp-status-item is-total" data-dash-tile="partner_total" onclick="selectDashboardTile('partner_total', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot total"></span>
                   <span>Total Partners</span>
@@ -440,7 +440,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">Active vendors &amp; parties</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-open" data-dash-tile="partner_open" onclick="selectDashboardTile('partner_open', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>
                   <span>Open / In</span>
@@ -450,7 +450,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">${k.pending_rgp_count} open &bull; ${k.returned_rgp_count} closed</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-close" data-dash-tile="partner_close" onclick="selectDashboardTile('partner_close', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot close"></span>
                   <span>Close / Out</span>
@@ -484,7 +484,7 @@ async function loadDashboard() {
               <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
-              <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-total" data-dash-tile="rgp_total" onclick="selectDashboardTile('rgp_total', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot total"></span>
                   <span>Total</span>
@@ -494,7 +494,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">All RGP passes</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='PENDING_RGP';document.getElementById('passStatusFilter').value='PENDING_RGP';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-open" data-dash-tile="rgp_open" onclick="selectDashboardTile('rgp_open', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>
                   <span>Open</span>
@@ -504,7 +504,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">${k.overdue_rgp_count > 0 ? `${k.overdue_rgp_count} overdue` : "Pending inward return"}</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='Returned';document.getElementById('passStatusFilter').value='Returned';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-close" data-dash-tile="rgp_close" onclick="selectDashboardTile('rgp_close', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot close"></span>
                   <span>Close</span>
@@ -523,7 +523,7 @@ async function loadDashboard() {
               <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
-              <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-total" data-dash-tile="nrgp_total" onclick="selectDashboardTile('nrgp_total', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot total"></span>
                   <span>Total</span>
@@ -533,7 +533,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">All NRGP passes</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-open" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-open" data-dash-tile="nrgp_open" onclick="selectDashboardTile('nrgp_open', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot open"></span>
                   <span>Open</span>
@@ -543,7 +543,7 @@ async function loadDashboard() {
                 <div class="rgp-status-meta">In dispatch process</div>
               </button>
               <div class="rgp-status-divider" aria-hidden="true"></div>
-              <button type="button" class="rgp-status-item is-close" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='Dispatched';document.getElementById('passStatusFilter').value='Dispatched';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
+              <button type="button" class="rgp-status-item is-close" data-dash-tile="nrgp_close" onclick="selectDashboardTile('nrgp_close', this)">
                 <div class="rgp-status-label">
                   <span class="rgp-status-dot close"></span>
                   <span>Close</span>
@@ -558,10 +558,121 @@ async function loadDashboard() {
       `;
     }
 
+    // Load default or last-selected tile in the right-side detail panel
+    const activeTile = state.selectedDashboardTile || "rgp_total";
+    const activeBtn = document.querySelector(`[data-dash-tile="${activeTile}"]`);
+    selectDashboardTile(activeTile, activeBtn);
+
   } catch (err) {
     showToast(err.message, true);
   }
 }
+
+window.selectDashboardTile = async function (key, btnEl) {
+  state.selectedDashboardTile = key;
+  document.querySelectorAll("[data-dash-tile]").forEach((b) => b.classList.remove("is-selected"));
+  if (btnEl) btnEl.classList.add("is-selected");
+
+  const panel = document.getElementById("dashboardDetailPanel");
+  if (!panel) return;
+
+  const meta = {
+    rgp_total: { title: "RGP — Total Passes", sub: "All returnable gate passes", tone: "total", tab: "passes", ptype: "RGP", status: "ALL" },
+    rgp_open: { title: "RGP — Open Passes", sub: "Pending inward return / overdue", tone: "open", tab: "passes", ptype: "RGP", status: "PENDING_RGP" },
+    rgp_close: { title: "RGP — Closed Passes", sub: "Returned & closed RGP entries", tone: "close", tab: "passes", ptype: "RGP", status: "Returned" },
+    nrgp_total: { title: "NRGP — Total Passes", sub: "All non-returnable gate passes", tone: "total", tab: "passes", ptype: "NRGP", status: "ALL" },
+    nrgp_open: { title: "NRGP — Open Passes", sub: "In dispatch process", tone: "open", tab: "passes", ptype: "NRGP", status: "ALL" },
+    nrgp_close: { title: "NRGP — Closed Passes", sub: "Dispatched & closed NRGP entries", tone: "close", tab: "passes", ptype: "NRGP", status: "Dispatched" },
+    partner_total: { title: "All Partners / Vendors", sub: "Saved parties in GateFlow ERP", tone: "total", tab: "parties", ptype: "ALL", status: "ALL" },
+    partner_open: { title: "Partner — Open / In (RGP)", sub: "Returnable gate passes by partner", tone: "open", tab: "passes", ptype: "RGP", status: "ALL" },
+    partner_close: { title: "Partner — Close / Out (NRGP)", sub: "Non-returnable gate passes by partner", tone: "close", tab: "passes", ptype: "NRGP", status: "ALL" },
+  }[key] || { title: "Details", sub: "", tone: "total", tab: "passes", ptype: "ALL", status: "ALL" };
+
+  panel.innerHTML = `<div class="ddp-head"><div><h3 class="ddp-title">${esc(meta.title)}</h3><p class="ddp-sub">Loading...</p></div></div>`;
+
+  try {
+    if (key === "partner_total") {
+      const res = await api("/api/parties");
+      const parties = res.parties || [];
+      const rowsHtml = parties.length
+        ? parties.map((p) => `
+          <div class="ddp-row" onclick="switchTab('parties')">
+            <div class="ddp-row-main">
+              <div class="ddp-row-title">${esc(p.name)}</div>
+              <div class="ddp-row-sub">${esc(p.gstin || "-")} &bull; ${esc(p.phone || "-")}</div>
+            </div>
+            <div class="ddp-row-right">
+              <div class="ddp-amount">${fmtMoney(p.total_value || 0)}</div>
+              <span class="ddp-count-pill">${p.pass_count || 0} passes</span>
+            </div>
+          </div>`).join("")
+        : `<div class="empty-state">No partners saved yet.</div>`;
+
+      panel.innerHTML = `
+        <div class="ddp-head">
+          <div class="ddp-title-wrap">
+            <span class="rgp-status-dot ${meta.tone}"></span>
+            <div>
+              <h3 class="ddp-title">${esc(meta.title)}</h3>
+              <p class="ddp-sub">${esc(meta.sub)}</p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="ddp-count-pill ${meta.tone}">${parties.length}</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('parties')">Full Page &rarr;</button>
+          </div>
+        </div>
+        <div class="ddp-list">${rowsHtml}</div>`;
+      return;
+    }
+
+    const qs = new URLSearchParams();
+    if (meta.ptype !== "ALL") qs.set("pass_type", meta.ptype);
+    if (meta.status !== "ALL") qs.set("status", meta.status);
+    const res = await api(`/api/passes?${qs.toString()}`);
+    let rows = res.passes || [];
+    if (key === "nrgp_open") {
+      rows = rows.filter((r) => (r.effective_status || "") !== "Dispatched" && (r.effective_status || "") !== "Cancelled");
+    }
+
+    const rowsHtml = rows.length
+      ? rows.map((r) => {
+          const st = r.effective_status || r.status || "Open";
+          const stCls = /overdue/i.test(st) ? "open" : /return|dispatch/i.test(st) ? "close" : "total";
+          return `
+            <div class="ddp-row" onclick="openViewModal(${r.id})">
+              <div class="ddp-row-main">
+                <div class="ddp-row-title mono">${esc(r.pass_no)} &bull; ${esc(r.party_name || "-")}</div>
+                <div class="ddp-row-sub">${esc(r.issue_date || "-")}${r.department ? ` &bull; ${esc(r.department)}` : ""}${r.purpose ? ` &bull; ${esc(r.purpose)}` : ""}</div>
+              </div>
+              <div class="ddp-row-right">
+                <div class="ddp-amount">${fmtMoney(r.total_value || 0)}</div>
+                <span class="ddp-count-pill ${stCls}">${esc(st)}</span>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="empty-state">No records found in this category.</div>`;
+
+    const jumpJs = `state.passFilters.pass_type='${meta.ptype}';state.passFilters.status='${meta.status}';document.getElementById('passStatusFilter').value='${meta.status}';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='${meta.ptype}'));switchTab('passes');`;
+    panel.innerHTML = `
+      <div class="ddp-head">
+        <div class="ddp-title-wrap">
+          <span class="rgp-status-dot ${meta.tone}"></span>
+          <div>
+            <h3 class="ddp-title">${esc(meta.title)}</h3>
+            <p class="ddp-sub">${esc(meta.sub)}</p>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ddp-count-pill ${meta.tone}">${rows.length}</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="${jumpJs}">Full Page &rarr;</button>
+        </div>
+      </div>
+      <div class="ddp-list">${rowsHtml}</div>`;
+  } catch (err) {
+    panel.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
+  }
+};
 
 function buildHeartbeatPath(values, baseY, amp, w, maxVal) {
   const n = Math.max(2, values.length);
