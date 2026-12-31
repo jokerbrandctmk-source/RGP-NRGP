@@ -425,13 +425,9 @@ async function loadDashboard() {
         <div class="status-pair-grid">
           <div class="card rgp-status-card partner-status-card">
             <div class="card-head rgp-status-head">
-              <div>
-                <div class="status-title-row">
-                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
-                  <h2 class="card-title">Partner RGP / NRGP Status</h2>
-                </div>
-                <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
-              </div>
+              <h2 class="card-title">Partner RGP / NRGP Status</h2>
+              <p class="card-desc">Total saved partners with returnable and non-returnable gate passes</p>
+              <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
               <button type="button" class="rgp-status-item is-total" onclick="switchTab('parties');">
@@ -483,13 +479,9 @@ async function loadDashboard() {
         <div class="status-pair-grid">
           <div class="card rgp-status-card">
             <div class="card-head rgp-status-head">
-              <div>
-                <div class="status-title-row">
-                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
-                  <h2 class="card-title">RGP Status</h2>
-                </div>
-                <p class="card-desc">Total, open and closed returnable gate passes</p>
-              </div>
+              <h2 class="card-title">RGP Status</h2>
+              <p class="card-desc">Total, open and closed returnable gate passes</p>
+              <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
               <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='RGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='RGP'));switchTab('passes');">
@@ -526,13 +518,9 @@ async function loadDashboard() {
 
           <div class="card rgp-status-card">
             <div class="card-head rgp-status-head">
-              <div>
-                <div class="status-title-row">
-                  <img src="/imet-logo.png" alt="IMET" class="status-imet-logo" />
-                  <h2 class="card-title">NRGP Status</h2>
-                </div>
-                <p class="card-desc">Total, open and closed non-returnable gate passes</p>
-              </div>
+              <h2 class="card-title">NRGP Status</h2>
+              <p class="card-desc">Total, open and closed non-returnable gate passes</p>
+              <span class="rgp-status-head-spacer" aria-hidden="true"></span>
             </div>
             <div class="rgp-status-split">
               <button type="button" class="rgp-status-item is-total" onclick="state.passFilters.pass_type='NRGP';state.passFilters.status='ALL';document.getElementById('passStatusFilter').value='ALL';document.querySelectorAll('#passTypeSegments .seg-btn').forEach(x=>x.classList.toggle('active',x.dataset.type==='NRGP'));switchTab('passes');">
@@ -2474,7 +2462,7 @@ async function lookupExistingPassByNo(passNo) {
   try {
     const clean = passNo.trim().toUpperCase();
     const res = await api(`/api/passes?search=${encodeURIComponent(clean)}`);
-    const rows = res.rows || [];
+    const rows = res.passes || res.rows || [];
     const hit = rows.find((r) => String(r.pass_no || "").trim().toUpperCase() === clean);
     if (!hit) return null;
     const full = await api(`/api/passes/${hit.id}`);
