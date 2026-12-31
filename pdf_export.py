@@ -143,11 +143,11 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
         rows_info = [
             ("Gate Pass No", pass_data["pass_no"]),
             ("Issue Date", pass_data["issue_date"]),
-            ("Exp. Return" if ptype == "RGP" else "Status", (pass_data.get("expected_return_date") or "-") if ptype == "RGP" else pass_data.get("effective_status", "")),
-            ("Department", _trunc(pass_data.get("department") or "-", 28)),
-            ("Consume Person", _trunc(pass_data.get("consume_person") or "-", 26)),
-            ("Ref No (PO/Ch.)", _trunc(pass_data.get("po_reference") or "-", 26)),
-            ("Purpose", _trunc(pass_data.get("purpose") or "-", 28)),
+            ("Expected Return Date" if ptype == "RGP" else "Status", (pass_data.get("expected_return_date") or "-") if ptype == "RGP" else pass_data.get("effective_status", "")),
+            ("Department", _trunc(pass_data.get("department") or "-", 26)),
+            ("Consume Person", _trunc(pass_data.get("consume_person") or "-", 24)),
+            ("Ref No (PO/Ch.)", _trunc(pass_data.get("po_reference") or "-", 24)),
+            ("Purpose", _trunc(pass_data.get("purpose") or "-", 26)),
         ]
         row_step = (hdr_h - 22.0) / len(rows_info)
         iy = y + 22.0
@@ -155,8 +155,8 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
             if idx > 0:
                 p.draw_line((split_x, iy), (page_w - margin, iy), color=LINE_LIGHT, width=0.4)
             ty_row = iy + row_step * 0.72
-            p.insert_text((rx, ty_row), f"{lbl}:", fontsize=7.0, fontname="hebo", color=BLACK)
-            p.insert_text((rx + 74, ty_row), str(val), fontsize=7.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
+            p.insert_text((rx, ty_row), f"{lbl}:", fontsize=6.9, fontname="hebo", color=BLACK)
+            p.insert_text((rx + 88, ty_row), str(val), fontsize=7.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
             iy += row_step
 
         return y + hdr_h
@@ -164,51 +164,73 @@ def generate_challan_pdf(pass_data: dict[str, Any], settings: dict[str, Any]) ->
     y = draw_header(page)
 
     # Excel-style two-column metadata grid joined directly below header
+    # Left = PARTNER DETAILS (wider), Right = TRANSPORT DETAILS
+    # Same row height across BOTH columns!
     meta_h = 114.0
-    mid_x = margin + usable_w * 0.42
+    mid_x = margin + usable_w * 0.58
+    row_count = 5
+    row_step_meta = (meta_h - 20.0) / row_count
+
     page.draw_rect(pymupdf.Rect(margin, y, page_w - margin, y + meta_h), color=LINE, width=0.8)
     page.draw_line((mid_x, y), (mid_x, y + meta_h), color=LINE, width=0.7)
     page.draw_line((margin, y + 20), (page_w - margin, y + 20), color=LINE, width=0.7)
 
     # Section labels (bold black text, no colored box fill)
-    page.insert_text((margin + 10, y + 13.5), "TRANSPORT DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
-    page.insert_text((mid_x + 10, y + 13.5), "PARTNER DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 10, y + 13.5), "PARTNER DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
+    page.insert_text((mid_x + 10, y + 13.5), "TRANSPORT DETAILS", fontsize=8.0, fontname="hebo", color=BLACK)
 
-    # Left: Transport Details (4 exact fields)
+    # Draw horizontal grid lines evenly across both columns
+    for r_idx in range(1, row_count):
+        ly = y + 20.0 + r_idx * row_step_meta
+        page.draw_line((margin, ly), (page_w - margin, ly), color=LINE_LIGHT, width=0.4)
+
+    # Left: PARTNER DETAILS (5 crisp rows with paired columns)
+    py_p = y + 20.0
+    p_mid = margin + (mid_x - margin) * 0.52
+
+    # Row 1: Partner Name
+    page.insert_text((margin + 10, py_p + row_step_meta * 0.68), "Partner Name:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 70, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_name") or "-", 44), fontsize=7.6, fontname="hebo", color=BLACK)
+    py_p += row_step_meta
+
+    # Row 2: Address
+    page.insert_text((margin + 10, py_p + row_step_meta * 0.68), "Address:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 70, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_address") or "-", 48), fontsize=7.3, fontname="helv", color=BLACK)
+    py_p += row_step_meta
+
+    # Row 3: GST No. | E-mail
+    page.draw_line((p_mid, py_p), (p_mid, y + meta_h), color=LINE_LIGHT, width=0.4)
+    page.insert_text((margin + 10, py_p + row_step_meta * 0.68), "GST No.:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 50, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_gstin") or "-", 18), fontsize=7.3, fontname="helv", color=BLACK)
+    page.insert_text((p_mid + 8, py_p + row_step_meta * 0.68), "E-mail:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((p_mid + 40, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_email") or "-", 22), fontsize=7.1, fontname="helv", color=BLACK)
+    py_p += row_step_meta
+
+    # Row 4: Kind Attend | Contact No. (same row)
+    page.insert_text((margin + 10, py_p + row_step_meta * 0.68), "Kind Attend:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 60, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_kind_attend") or "-", 18), fontsize=7.3, fontname="helv", color=BLACK)
+    page.insert_text((p_mid + 8, py_p + row_step_meta * 0.68), "Contact No.:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((p_mid + 58, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_phone") or "-", 16), fontsize=7.3, fontname="helv", color=BLACK)
+    py_p += row_step_meta
+
+    # Row 5: State Name | State Code (same row)
+    page.insert_text((margin + 10, py_p + row_step_meta * 0.68), "State Name:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((margin + 60, py_p + row_step_meta * 0.68), _trunc(pass_data.get("party_state_name") or "-", 20), fontsize=7.3, fontname="helv", color=BLACK)
+    page.insert_text((p_mid + 8, py_p + row_step_meta * 0.68), "State Code:", fontsize=7.2, fontname="hebo", color=BLACK)
+    page.insert_text((p_mid + 58, py_p + row_step_meta * 0.68), str(pass_data.get("party_state_code") or "-"), fontsize=7.3, fontname="helv", color=BLACK)
+
+    # Right: TRANSPORT DETAILS (exact order: Transport Name, Transport No., Vehicle No, E-Way No)
     transport_lines = [
-        ("Vehicle No", pass_data.get("vehicle_no") or "-"),
-        ("E-Way No", pass_data.get("eway_bill_no") or "-"),
         ("Transport Name", pass_data.get("driver_name") or "-"),
         ("Transport No.", pass_data.get("driver_phone") or "-"),
+        ("Vehicle No", pass_data.get("vehicle_no") or "-"),
+        ("E-Way No", pass_data.get("eway_bill_no") or "-"),
     ]
-    t_step = (meta_h - 20.0) / len(transport_lines)
     ty_t = y + 20.0
-    for idx, (lbl, val) in enumerate(transport_lines):
-        if idx > 0:
-            page.draw_line((margin, ty_t), (mid_x, ty_t), color=LINE_LIGHT, width=0.4)
-        page.insert_text((margin + 10, ty_t + t_step * 0.65), f"{lbl}:", fontsize=7.6, fontname="hebo", color=BLACK)
-        page.insert_text((margin + 80, ty_t + t_step * 0.65), _trunc(val, 24), fontsize=7.8, fontname="helv", color=BLACK)
-        ty_t += t_step
-
-    # Right (Image 5): ALL Partner Details (8 exact fields)
-    partner_lines = [
-        ("Partner Name", _trunc(pass_data.get("party_name") or "-", 36)),
-        ("Address", _trunc(pass_data.get("party_address") or "-", 38)),
-        ("GST No.", pass_data.get("party_gstin") or "-"),
-        ("E-mail", _trunc(pass_data.get("party_email") or "-", 36)),
-        ("Kind Attend", _trunc(pass_data.get("party_kind_attend") or "-", 36)),
-        ("Contact No.", pass_data.get("party_phone") or "-"),
-        ("State Name", pass_data.get("party_state_name") or "-"),
-        ("State Code", pass_data.get("party_state_code") or "-"),
-    ]
-    p_step = (meta_h - 20.0) / len(partner_lines)
-    py_p = y + 20.0
-    for idx, (lbl, val) in enumerate(partner_lines):
-        if idx > 0:
-            page.draw_line((mid_x, py_p), (page_w - margin, py_p), color=LINE_LIGHT, width=0.4)
-        page.insert_text((mid_x + 10, py_p + p_step * 0.72), f"{lbl}:", fontsize=7.1, fontname="hebo", color=BLACK)
-        page.insert_text((mid_x + 76, py_p + p_step * 0.72), str(val), fontsize=7.2, fontname="hebo" if idx == 0 else "helv", color=BLACK)
-        py_p += p_step
+    for lbl, val in transport_lines:
+        page.insert_text((mid_x + 10, ty_t + row_step_meta * 0.68), f"{lbl}:", fontsize=7.3, fontname="hebo", color=BLACK)
+        page.insert_text((mid_x + 78, ty_t + row_step_meta * 0.68), _trunc(val, 24), fontsize=7.5, fontname="helv", color=BLACK)
+        ty_t += row_step_meta
 
     y += meta_h + 12.0
 
