@@ -1,0 +1,25 @@
+{
+  "name": "GateFlow ERP — IMET RGP/NRGP",
+  "short_name": "GateFlow ERP",
+  "description": "Offline-ready RGP & NRGP Gate Pass Management Software for IMET",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#dc2626",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
