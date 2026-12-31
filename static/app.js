@@ -2035,12 +2035,12 @@ function loadImageElement(file) {
 }
 
 function buildEnhancedOcrCanvases(img) {
-  const targetMax = 2200;
-  const targetMin = 1400;
+  const targetMax = 2400;
+  const targetMin = 1800;
   let w = img.naturalWidth || img.width;
   let h = img.naturalHeight || img.height;
   if (w < targetMin && h < targetMin) {
-    const scale = Math.min(2.6, targetMin / Math.max(w, h));
+    const scale = Math.min(3.2, targetMin / Math.max(w, h));
     w = Math.round(w * scale);
     h = Math.round(h * scale);
   } else if (w > targetMax || h > targetMax) {
@@ -2163,8 +2163,45 @@ function buildEnhancedOcrCanvases(img) {
   }
   bwCtx.putImageData(bwData, 0, 0);
 
+  // Pass 3: Otsu global threshold (best for clean screenshots & faded PDFs)
+  const oHist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) oHist[stretched[i]]++;
+  let oSum = 0;
+  for (let t = 0; t < 256; t++) oSum += t * oHist[t];
+  let sumB = 0, wB = 0, maxVar = -1, otsuT = 160;
+  for (let t = 0; t < 256; t++) {
+    wB += oHist[t];
+    if (wB === 0) continue;
+    const wF = n - wB;
+    if (wF === 0) break;
+    sumB += t * oHist[t];
+    const mB = sumB / wB;
+    const mF = (oSum - sumB) / wF;
+    const varBetween = wB * wF * (mB - mF) * (mB - mF);
+    if (varBetween > maxVar) {
+      maxVar = varBetween;
+      otsuT = t;
+    }
+  }
+  const otsuCanvas = document.createElement("canvas");
+  otsuCanvas.width = w;
+  otsuCanvas.height = h;
+  const oCtx = otsuCanvas.getContext("2d", { willReadFrequently: true });
+  const oData = oCtx.createImageData(w, h);
+  const od = oData.data;
+  for (let i = 0; i < n; i++) {
+    const v = stretched[i] < otsuT ? 0 : 255;
+    const p = i * 4;
+    od[p] = v;
+    od[p + 1] = v;
+    od[p + 2] = v;
+    od[p + 3] = 255;
+  }
+  oCtx.putImageData(oData, 0, 0);
+
   return {
     grayDataUrl: grayCanvas.toDataURL("image/png"),
+    otsuDataUrl: otsuCanvas.toDataURL("image/png"),
     bwDataUrl: bwCanvas.toDataURL("image/png"),
   };
 }
@@ -2179,8 +2216,9 @@ function normalizeDateToIso(raw) {
   return "";
 }
 
-function parseScannedDocumentText(rawText) {
-  const text = String(rawText || "").replace(/\r/g, "\n").replace(/[|¦]/g, " ");
+function parseScannedDocumentText(rawText, fileName = "") {
+  const combinedSource = `${fileName ? `${fileName}\n` : ""}${String(rawText || "")}`;
+  const text = combinedSource.replace(/\r/g, "\n").replace(/[|¦]/g, " ");
   const cleanLines = text.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   const out = {};
 
@@ -2189,15 +2227,22 @@ function parseScannedDocumentText(rawText) {
     if (v && !out[key]) out[key] = v;
   };
 
-  // Gate Pass No (handles OCR typos like ROP / R0P / RG P -> RGP, NROP -> NRGP)
-  const rawPassNorm = text.replace(/\bR[O0G]P\b/gi, "RGP").replace(/\bNR[O0G]P\b/gi, "NRGP");
-  const passMatch = rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*\d{4}[-\s/:]*\d{2,6})\b/i);
+  // Gate Pass No (handles OCR typos like ROP / RCP / R0P / R6P / R8P -> RGP, NROP -> NRGP)
+  const rawPassNorm = text
+    .replace(/\bR[O0CG68Q]P\b/gi, "RGP")
+    .replace(/\bNR[O0CG68Q]P\b/gi, "NRGP")
+    .replace(/([A-Z]{3,4}[-\s/:]*20\d{2}[-\s/:]*)[O]/gi, "$10");
+  const passMatch = rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*20\d{2}[-\s/:]*\d{2,6})\b/i);
   if (passMatch) {
     setIf("pass_no", passMatch[1].replace(/[\s/:]+/g, "-").replace(/--+/g, "-").toUpperCase());
   }
   if (!out.pass_no) {
-    if (/NON[\s-]*RETURNABLE\s+GATE\s+PASS/i.test(text)) out.detected_type = "NRGP";
-    else if (/RETURNABLE\s+GATE\s+PASS/i.test(text)) out.detected_type = "RGP";
+    const yearSeqMatch = rawPassNorm.match(/\b(20\d{2}[-\/]\d{4})\b/);
+    if (yearSeqMatch) out.pass_no_suffix = yearSeqMatch[1].replace("/", "-");
+  }
+  if (!out.pass_no) {
+    if (/NON[\s-]*RETURNABLE\s+GATE\s+PASS/i.test(text) || /\bNRGP\b/i.test(rawPassNorm)) out.detected_type = "NRGP";
+    else if (/RETURNABLE\s+GATE\s+PASS/i.test(text) || /\bRGP\b/i.test(rawPassNorm)) out.detected_type = "RGP";
   }
 
   // GSTIN (allow slight OCR noise; exclude IMET's own GSTIN if another exists)
@@ -2224,11 +2269,15 @@ function parseScannedDocumentText(rawText) {
   const ewayMatch = text.match(/(?:e[-\s]?way(?:\s*bill)?(?:\s*no\.?)?|ewb)[:\s\-]*([A-Z0-9\-\/]{6,20})/i);
   if (ewayMatch) setIf("eway_bill_no", ewayMatch[1].toUpperCase());
 
-  // Dates
+  // Dates (labelled first, then fallback to first date found in document)
   const issueMatch = text.match(/(?:issue\s*date|challan\s*date|bill\s*date|invoice\s*date|date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
   if (issueMatch) setIf("issue_date", normalizeDateToIso(issueMatch[1]));
   const expMatch = text.match(/(?:exp(?:ected)?\.?\s*ret(?:urn)?(?:\s*date)?|return\s*date|due\s*date)[:\s\-]*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
   if (expMatch) setIf("expected_return_date", normalizeDateToIso(expMatch[1]));
+  if (!out.issue_date) {
+    const anyDate = text.match(/\b(20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]20\d{2})\b/);
+    if (anyDate) setIf("issue_date", normalizeDateToIso(anyDate[1]));
+  }
 
   // Labelled single-line fields (supports next-line value too)
   for (let i = 0; i < cleanLines.length; i++) {
@@ -2459,13 +2508,43 @@ async function makeCompressedThumb(file) {
   }
 }
 
-async function lookupExistingPassByNo(passNo) {
-  if (!passNo) return null;
+async function lookupExistingPassSmart(parsed, rawText = "", fileName = "") {
   try {
-    const clean = passNo.trim().toUpperCase();
-    const res = await api(`/api/passes?search=${encodeURIComponent(clean)}`);
+    const res = await api("/api/passes");
     const rows = res.passes || res.rows || [];
-    const hit = rows.find((r) => String(r.pass_no || "").trim().toUpperCase() === clean);
+    if (!rows.length) return null;
+
+    const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const hay = norm(`${fileName} ${rawText}`);
+    const targetPass = norm(parsed.pass_no);
+    const targetSuffix = norm(parsed.pass_no_suffix);
+    const targetVeh = norm(parsed.vehicle_no);
+    const targetPo = norm(parsed.po_reference);
+    const targetEway = norm(parsed.eway_bill_no);
+
+    let hit = null;
+    if (targetPass) {
+      hit = rows.find((r) => norm(r.pass_no) === targetPass);
+    }
+    if (!hit && targetSuffix) {
+      hit = rows.find((r) => norm(r.pass_no).endsWith(targetSuffix));
+    }
+    if (!hit && targetPo.length >= 5) {
+      hit = rows.find((r) => norm(r.po_reference) && norm(r.po_reference) === targetPo);
+    }
+    if (!hit && targetVeh.length >= 6) {
+      hit = rows.find((r) => norm(r.vehicle_no) && norm(r.vehicle_no) === targetVeh);
+    }
+    if (!hit && targetEway.length >= 6) {
+      hit = rows.find((r) => norm(r.eway_bill_no) && norm(r.eway_bill_no) === targetEway);
+    }
+    // Last fallback: check if any existing pass_no (or its numeric suffix) appears in the OCR text/filename
+    if (!hit && hay.length >= 6) {
+      hit = rows.find((r) => {
+        const pNorm = norm(r.pass_no);
+        return pNorm.length >= 8 && hay.includes(pNorm);
+      });
+    }
     if (!hit) return null;
     const full = await api(`/api/passes/${hit.id}`);
     return full && full.id ? full : null;
@@ -2579,27 +2658,37 @@ async function scanDocumentImage(file) {
       }
     } else {
       const [Tesseract, img] = await Promise.all([loadTesseractJs(), loadImageElement(file)]);
-      const { grayDataUrl, bwDataUrl } = buildEnhancedOcrCanvases(img);
+      const { grayDataUrl, otsuDataUrl, bwDataUrl } = buildEnhancedOcrCanvases(img);
 
-      best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/2)", showStatus);
-      if (best.fieldCount < 3 || best.confidence < 72 || best.text.trim().length < 40) {
-        const p2 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing image (Pass 2/2)", showStatus);
+      best = await runOcrPass(Tesseract, grayDataUrl, "Scanning document (Pass 1/3)", showStatus);
+      best.parsed = parseScannedDocumentText(best.text, file.name);
+      best.fieldCount = Object.keys(best.parsed).length;
+
+      const mergePass = (p) => {
+        const parsedP = parseScannedDocumentText(p.text, file.name);
         const mergedParsed = { ...best.parsed };
-        Object.entries(p2.parsed).forEach(([k, v]) => {
+        Object.entries(parsedP).forEach(([k, v]) => {
           if (!mergedParsed[k] && v) mergedParsed[k] = v;
         });
         best = {
-          text: p2.text.trim().length > best.text.trim().length ? p2.text : best.text,
-          confidence: Math.max(best.confidence, p2.confidence),
+          text: `${best.text}\n${p.text}`.trim(),
+          confidence: Math.max(best.confidence, p.confidence),
           parsed: mergedParsed,
           fieldCount: Object.keys(mergedParsed).length,
         };
+      };
+
+      if (best.fieldCount < 4 || best.confidence < 78) {
+        const p2 = await runOcrPass(Tesseract, otsuDataUrl, "Cleaning image & re-scanning (Pass 2/3)", showStatus);
+        mergePass(p2);
+      }
+      if (best.fieldCount < 3 || best.confidence < 70) {
+        const p3 = await runOcrPass(Tesseract, bwDataUrl, "Enhancing low-quality photo (Pass 3/3)", showStatus);
+        mergePass(p3);
       }
       if (best.fieldCount === 0 && best.text.trim().length < 20) {
-        const p3 = await runOcrPass(Tesseract, file, "Trying direct scan", showStatus);
-        if (p3.fieldCount > best.fieldCount || p3.text.trim().length > best.text.trim().length) {
-          best = p3;
-        }
+        const p4 = await runOcrPass(Tesseract, file, "Trying direct scan", showStatus);
+        mergePass(p4);
       }
     }
 
@@ -2612,8 +2701,8 @@ async function scanDocumentImage(file) {
     let filledCount = 0;
     let targetType = "RGP";
 
-    // Step 1: If scanned pass number matches an existing RGP/NRGP pass in database, fill ALL boxes directly!
-    const existingPass = parsed.pass_no ? await lookupExistingPassByNo(parsed.pass_no) : null;
+    // Step 1: Smart match existing RGP/NRGP pass in database (pass_no, suffix, PO ref, vehicle, e-way, filename)
+    const existingPass = await lookupExistingPassSmart(parsed, best.text, file.name);
     if (existingPass) {
       targetType = existingPass.pass_type === "NRGP" ? "NRGP" : "RGP";
       filledCount = fillFormFromPassObject(existingPass);
