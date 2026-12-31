@@ -1568,7 +1568,8 @@ window.confirmDeleteParty = function (id, name) {
 async function loadSettings() {
   try {
     state.settings = await api("/api/settings");
-    document.getElementById("sidebarCompanyName").textContent = state.settings.company_name || "GateFlow ERP";
+    const brandEl = document.getElementById("sidebarCompanyName");
+    if (brandEl) brandEl.textContent = state.settings.company_name || "GateFlow ERP";
   } catch {
     // keep defaults
   }
@@ -1588,7 +1589,8 @@ async function submitSettingsForm(e) {
   const payload = Object.fromEntries(fd.entries());
   try {
     state.settings = await api("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
-    document.getElementById("sidebarCompanyName").textContent = state.settings.company_name;
+    const brandEl = document.getElementById("sidebarCompanyName");
+    if (brandEl) brandEl.textContent = state.settings.company_name;
     showToast("ERP settings saved");
   } catch (err) {
     showToast(err.message, true);

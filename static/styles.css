@@ -1602,7 +1602,7 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
 }
 
 .rgp-status-head .card-title {
-  font-size: 16px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
