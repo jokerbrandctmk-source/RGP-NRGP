@@ -3033,26 +3033,28 @@ function highlightRequiredStars() {
 let _deferredInstallPrompt = null;
 function initOfflinePwa() {
   const installBtn = document.getElementById("installAppBtn");
+  if (installBtn) installBtn.style.display = "inline-flex";
+
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     _deferredInstallPrompt = e;
-    if (installBtn) installBtn.style.display = "inline-flex";
   });
   if (installBtn) {
     installBtn.addEventListener("click", async () => {
-      if (!_deferredInstallPrompt) return;
-      _deferredInstallPrompt.prompt();
-      try {
-        await _deferredInstallPrompt.userChoice;
-      } finally {
-        _deferredInstallPrompt = null;
-        installBtn.style.display = "none";
+      if (_deferredInstallPrompt) {
+        _deferredInstallPrompt.prompt();
+        try {
+          await _deferredInstallPrompt.userChoice;
+        } finally {
+          _deferredInstallPrompt = null;
+        }
+      } else {
+        openModal("installHelpModal");
       }
     });
   }
   window.addEventListener("appinstalled", () => {
     _deferredInstallPrompt = null;
-    if (installBtn) installBtn.style.display = "none";
     showToast("GateFlow ERP installed! You can now open it offline.");
   });
   if ("serviceWorker" in navigator) {

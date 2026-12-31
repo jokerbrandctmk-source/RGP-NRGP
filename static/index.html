@@ -192,7 +192,7 @@
               </button>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary btn-caps" id="installAppBtn" style="display:none;" title="Install GateFlow ERP Software on Desktop (Offline)">
+          <button type="button" class="btn btn-secondary btn-caps" id="installAppBtn" title="Install GateFlow ERP Software on Desktop (Offline)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
@@ -1037,6 +1037,33 @@
           <button type="submit" class="btn btn-primary">Save Movement</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INSTALL SOFTWARE -->
+  <div class="modal-backdrop" id="installHelpModal">
+    <div class="modal modal-sm" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h3>Install GateFlow ERP Software</h3>
+          <p class="modal-sub">Run offline on Desktop with the 3D GateFlow icon</p>
+        </div>
+        <button class="icon-btn" data-close="installHelpModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" style="line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong>Option 1 — Windows Desktop Software Setup (Recommended):</strong></p>
+        <ol style="margin:0 0 14px;padding-left:18px;font-size:13.5px;">
+          <li>Project folder open karo.</li>
+          <li><code>GateFlow_ERP_Setup.bat</code> par double-click karo.</li>
+          <li><strong>Install Software</strong> click karo — Desktop &amp; Start Menu me shortcut ban jayega.</li>
+          <li>Ab bina internet ke Desktop icon se software chalao.</li>
+        </ol>
+        <p style="margin:0 0 6px;"><strong>Option 2 — Browser Standalone Window:</strong></p>
+        <p class="muted-text" style="margin:0;font-size:13px;">Chrome/Edge ke top-right menu (<code>&#8942;</code>) &rarr; <strong>Cast, save and share</strong> / <strong>Apps</strong> &rarr; <strong>Install GateFlow ERP</strong> par click karo.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close="installHelpModal">OK, Got It</button>
+      </div>
     </div>
   </div>
 
