@@ -3033,7 +3033,21 @@ function highlightRequiredStars() {
 let _deferredInstallPrompt = null;
 function initOfflinePwa() {
   const installBtn = document.getElementById("installAppBtn");
-  if (installBtn) installBtn.style.display = "inline-flex";
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+    window.navigator.standalone === true;
+  const fromDesktopApp = new URLSearchParams(window.location.search).get("installed") === "1";
+
+  if (fromDesktopApp) {
+    try { localStorage.setItem("gateflow_desktop_installed", "1"); } catch {}
+  }
+
+  const isInstalled = isStandalone || fromDesktopApp;
+
+  if (installBtn) {
+    installBtn.style.display = isInstalled ? "none" : "inline-flex";
+  }
 
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
@@ -3044,7 +3058,10 @@ function initOfflinePwa() {
       if (_deferredInstallPrompt) {
         _deferredInstallPrompt.prompt();
         try {
-          await _deferredInstallPrompt.userChoice;
+          const choice = await _deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === "accepted") {
+            installBtn.style.display = "none";
+          }
         } finally {
           _deferredInstallPrompt = null;
         }
@@ -3055,6 +3072,7 @@ function initOfflinePwa() {
   }
   window.addEventListener("appinstalled", () => {
     _deferredInstallPrompt = null;
+    if (installBtn) installBtn.style.display = "none";
     showToast("GateFlow ERP installed! You can now open it offline.");
   });
   if ("serviceWorker" in navigator) {

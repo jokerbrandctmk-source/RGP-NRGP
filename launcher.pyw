@@ -83,7 +83,7 @@ def main() -> None:
         proc = subprocess.Popen(
             [
                 browser,
-                f"--app={URL}",
+                f"--app={URL}/?installed=1",
                 f"--user-data-dir={profile_dir}",
                 "--no-first-run",
                 "--no-default-browser-check",
