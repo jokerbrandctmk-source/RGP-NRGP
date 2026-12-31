@@ -1,9 +1,9 @@
-Add-Type -AssemblyName System.Windows.Forms
+﻿Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 $SourceDir = Split-Path -Parent $PSScriptRoot
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\GateFlow ERP"
-$IconPath = Join-Path $InstallDir "static\imet-erp.ico"
+$IconPath = Join-Path $InstallDir "static\gateflow-icon-v2.ico"
 $DesktopPath = [Environment]::GetFolderPath("Desktop")
 $StartMenuDir = Join-Path ([Environment]::GetFolderPath("Programs")) "GateFlow ERP"
 
@@ -16,7 +16,7 @@ $form.MaximizeBox = $false
 $form.MinimizeBox = $false
 $form.BackColor = [System.Drawing.Color]::White
 
-$sourceIcon = Join-Path $SourceDir "static\imet-erp.ico"
+$sourceIcon = Join-Path $SourceDir "static\gateflow-icon-v2.ico"
 if (Test-Path $sourceIcon) {
     $form.Icon = New-Object System.Drawing.Icon($sourceIcon)
 }
@@ -171,6 +171,8 @@ $btnInstall.Add_Click({
         $progress.Value = 100
         $status.Text = "Installation complete!"
         [System.Windows.Forms.Application]::DoEvents()
+        # Refresh Windows icon cache so new 3D icon shows immediately
+        Start-Process -FilePath "ie4uinit.exe" -ArgumentList "-show" -NoNewWindow -ErrorAction SilentlyContinue
 
         $res = [System.Windows.Forms.MessageBox]::Show(
             "GateFlow ERP successfully installed!`r`n`r`nInstalled at:`r`n$InstallDir`r`n`r`nLaunch GateFlow ERP now?",
