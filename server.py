@@ -26,8 +26,13 @@ class GatePassHandler(BaseHTTPRequestHandler):
     server_version = "GatePassERP/1.0"
 
     def log_message(self, format: str, *args: Any) -> None:
-        # Clean concise stdout logging
-        sys.stdout.write(f"[{datetime.now().strftime('%H:%M:%S')}] {self.address_string()} - {format % args}\n")
+        # Clean concise stdout logging (safe under pythonw.exe where stdout is None)
+        if sys.stdout is not None:
+            try:
+                sys.stdout.write(f"[{datetime.now().strftime('%H:%M:%S')}] {self.address_string()} - {format % args}\n")
+                sys.stdout.flush()
+            except Exception:
+                pass
 
     def _send_json(self, status: int, data: Any) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")

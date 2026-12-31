@@ -56,17 +56,40 @@ def _start_server() -> None:
 def main() -> None:
     os.chdir(str(BASE_DIR))
 
+    # Under pythonw.exe, sys.stdout/sys.stderr are None — redirect to a local log file
+    # so server logging/prints never crash the offline desktop app.
+    log_dir = BASE_DIR / "data"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = open(log_dir / "gateflow_desktop.log", "a", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = log_file
+    if sys.stderr is None:
+        sys.stderr = log_file
+
     if not _is_port_open(HOST, PORT):
         t = threading.Thread(target=_start_server, daemon=True)
         t.start()
-        for _ in range(40):
+        for _ in range(60):
             if _is_port_open(HOST, PORT):
                 break
             time.sleep(0.15)
 
     browser = _find_app_browser()
     if browser:
-        proc = subprocess.Popen([browser, f"--app={URL}", "--start-maximized"])
+        # Dedicated profile dir ensures Chrome/Edge opens cleanly in its own standalone window
+        # and doesn't immediately exit when handing off to an existing browser process.
+        profile_dir = BASE_DIR / "data" / "desktop_profile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.Popen(
+            [
+                browser,
+                f"--app={URL}",
+                f"--user-data-dir={profile_dir}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--start-maximized",
+            ]
+        )
         # Keep local backend alive while the desktop window is open
         try:
             proc.wait()
