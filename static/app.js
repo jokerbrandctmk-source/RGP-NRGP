@@ -2227,12 +2227,14 @@ function parseScannedDocumentText(rawText, fileName = "") {
     if (v && !out[key]) out[key] = v;
   };
 
-  // Gate Pass No (handles OCR typos like ROP / RCP / R0P / R6P / R8P -> RGP, NROP -> NRGP)
+  // Gate Pass No (supports RGP-2026-0005, RGP007892, NRGP00123, etc.)
   const rawPassNorm = text
     .replace(/\bR[O0CG68Q]P\b/gi, "RGP")
     .replace(/\bNR[O0CG68Q]P\b/gi, "NRGP")
     .replace(/([A-Z]{3,4}[-\s/:]*20\d{2}[-\s/:]*)[O]/gi, "$10");
-  const passMatch = rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*20\d{2}[-\s/:]*\d{2,6})\b/i);
+  const passMatch =
+    rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*20\d{2}[-\s/:]*\d{2,6})\b/i) ||
+    rawPassNorm.match(/\b((?:RGP|NRGP)[-\s/:]*\d{4,10})\b/i);
   if (passMatch) {
     setIf("pass_no", passMatch[1].replace(/[\s/:]+/g, "-").replace(/--+/g, "-").toUpperCase());
   }
@@ -2240,9 +2242,16 @@ function parseScannedDocumentText(rawText, fileName = "") {
     const yearSeqMatch = rawPassNorm.match(/\b(20\d{2}[-\/]\d{4})\b/);
     if (yearSeqMatch) out.pass_no_suffix = yearSeqMatch[1].replace("/", "-");
   }
-  if (!out.pass_no) {
-    if (/NON[\s-]*RETURNABLE\s+GATE\s+PASS/i.test(text) || /\bNRGP\b/i.test(rawPassNorm)) out.detected_type = "NRGP";
-    else if (/RETURNABLE\s+GATE\s+PASS/i.test(text) || /\bRGP\b/i.test(rawPassNorm)) out.detected_type = "RGP";
+
+  // Gate Pass Type (detect explicit "Non-Returnable" / "Returnable" anywhere!)
+  if (/gate\s*pass\s*type[:\s\-]*non[\s-]*returnable/i.test(text) || /non[\s-]*returnable/i.test(text)) {
+    out.detected_type = "NRGP";
+  } else if (/gate\s*pass\s*type[:\s\-]*returnable/i.test(text) || /returnable\s+gate\s+pass/i.test(text)) {
+    out.detected_type = "RGP";
+  } else if (out.pass_no && out.pass_no.startsWith("NRGP")) {
+    out.detected_type = "NRGP";
+  } else if (out.pass_no && out.pass_no.startsWith("RGP")) {
+    out.detected_type = "RGP";
   }
 
   // GSTIN (allow slight OCR noise; exclude IMET's own GSTIN if another exists)
@@ -2256,14 +2265,30 @@ function parseScannedDocumentText(rawText, fileName = "") {
   const partnerEmail = emailMatches.find((e) => !e.includes("imetfbd")) || "";
   if (partnerEmail) setIf("party_email", partnerEmail);
 
-  // Phone (10 digits, exclude IMET's 8802006482)
-  const phoneMatches = [...text.matchAll(/(?:\+91[\s-]?)?([6-9]\d{9})\b/g)].map((m) => m[1]);
-  const partnerPhone = phoneMatches.find((p) => p !== "8802006482") || "";
-  if (partnerPhone) setIf("party_phone", partnerPhone);
+  // Phone / Tel (mobile 10-digit OR landline like Tel: 01275711500, exclude IMET's 8802006482)
+  const telLabelMatch = text.match(/(?:tel(?:ephone)?|ph(?:one)?|mob(?:ile)?|contact(?:\s*no\.?)?)[:\s\-]*([+0-9][0-9\-\s]{7,14})/i);
+  if (telLabelMatch) {
+    const telDigits = telLabelMatch[1].replace(/[^0-9]/g, "");
+    if (telDigits.length >= 8 && !telDigits.includes("8802006482")) {
+      setIf("party_phone", telDigits);
+    }
+  }
+  if (!out.party_phone) {
+    const phoneMatches = [...text.matchAll(/(?:\+91[\s-]?)?([6-9]\d{9})\b/g)].map((m) => m[1]);
+    const partnerPhone = phoneMatches.find((p) => p !== "8802006482") || "";
+    if (partnerPhone) setIf("party_phone", partnerPhone);
+  }
 
-  // Vehicle No
-  const vehMatch = text.match(/\b([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,2}[-\s]?\d{4})\b/i);
-  if (vehMatch) setIf("vehicle_no", vehMatch[1].replace(/\s+/g, "-").toUpperCase());
+  // Vehicle No (standard reg OR labelled like "Vehicle No : By Hand")
+  const vehLabelMatch = text.match(/vehicle\s*(?:no\.?|number)[:\s\-]+([^\n\r]+)/i);
+  if (vehLabelMatch) {
+    const vh = vehLabelMatch[1].replace(/^[:\-\s]+/, "").trim().split(/\s{2,}/)[0];
+    if (vh && vh.length <= 28) setIf("vehicle_no", vh);
+  }
+  if (!out.vehicle_no) {
+    const vehMatch = text.match(/\b([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,2}[-\s]?\d{4})\b/i);
+    if (vehMatch) setIf("vehicle_no", vehMatch[1].replace(/\s+/g, "-").toUpperCase());
+  }
 
   // E-Way Bill No
   const ewayMatch = text.match(/(?:e[-\s]?way(?:\s*bill)?(?:\s*no\.?)?|ewb)[:\s\-]*([A-Z0-9\-\/]{6,20})/i);
@@ -2290,28 +2315,81 @@ function parseScannedDocumentText(rawText, fileName = "") {
       return val || (nextLine && !nextLine.includes(":") ? nextLine : "");
     };
     let v;
-    if ((v = grab(/^(?:partner\s*name|vendor\s*name|party\s*name|consignee|buyer|bill\s*to|ship\s*to|m\/s)[:\s\-]*(.*)$/i))) {
+    if ((v = grab(/(?:partner\s*name|vendor\s*name|party\s*name|consignee|buyer|bill\s*to|ship\s*to|m\/s)[:\s\-]*(.*)$/i))) {
       if (!v.toLowerCase().includes("international mechatronics")) setIf("party_name", v);
-    } else if ((v = grab(/^(?:address|addr\.?)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:^|\s)(?:address|addr\.?)[:\s\-]*(.*)$/i))) {
       if (!v.toLowerCase().includes("khewat")) setIf("party_address", v);
-    } else if ((v = grab(/^(?:kind\s*attend|kind\s*attn|attn|attention|contact\s*person)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:kind\s*attend|kind\s*attn|attn|attention|contact\s*person)[:\s\-]*(.*)$/i))) {
       setIf("party_kind_attend", v);
-    } else if ((v = grab(/^(?:consume\s*person(?:\s*name)?|requested\s*by|prepared\s*by)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:consume\s*person(?:\s*name)?|requested\s*by|prepared\s*by)[:\s\-]*(.*)$/i))) {
       setIf("consume_person", v);
-    } else if ((v = grab(/^(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*(?:no\.?)?|invoice\s*(?:no\.?)?)[:\s\-]*(.*)$/i))) {
-      setIf("po_reference", v);
-    } else if ((v = grab(/^(?:purpose|reason|remarks?)[:\s\-]*(.*)$/i))) {
-      setIf("purpose", v);
-    } else if ((v = grab(/^(?:department|dept\.?)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*(?:no\.?)?|invoice\s*(?:no\.?)?)[:\s\-]*(.*)$/i))) {
+      const cleanedRef = v.replace(/^([A-Z]{2,4})O(\d{3,})/i, "$10$2").split(/\s+/)[0];
+      if (cleanedRef && cleanedRef.length >= 3) setIf("po_reference", cleanedRef);
+    } else if ((v = grab(/(?:purpose|reason|remarks?)[:\s\-]*(.*)$/i))) {
+      if (v && v.length <= 80 && !/^sr\.?$/i.test(v)) setIf("purpose", v);
+    } else if ((v = grab(/(?:department|dept\.?)[:\s\-]*(.*)$/i))) {
       setIf("department", v);
-    } else if ((v = grab(/^(?:driver\s*name|transport\s*name|transporter)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:driver\s*name|transport\s*name|transporter)[:\s\-]*(.*)$/i))) {
       setIf("driver_name", v);
-    } else if ((v = grab(/^(?:driver\s*(?:no\.?|phone|contact|mobile)|transport\s*(?:no\.?|phone|contact|mobile))[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:driver\s*(?:no\.?|phone|contact|mobile)|transport\s*(?:no\.?|phone|contact|mobile))[:\s\-]*(.*)$/i))) {
       setIf("driver_phone", v);
-    } else if ((v = grab(/^(?:state\s*name|state)[:\s\-]*(.*)$/i))) {
-      setIf("state_name", v);
+    } else if ((v = grab(/(?:^|\s)(?:state\s*name|state)[:\s\-]+([A-Za-z ]{3,28})/i))) {
+      setIf("state_name", v.trim());
+    } else if ((v = grab(/(?:mode\s*of\s*transport)[:\s\-]*(.*)$/i))) {
+      if (!out.driver_name && v.length <= 28) setIf("driver_name", v);
+    }
+
+    // Detect "Initiator" footer line (e.g. "Amit Kumar Tripathi" above "Initiator")
+    if (/^initiator$/i.test(line) && i > 0 && !out.consume_person) {
+      const prev = cleanLines[i - 1];
+      if (prev && prev.length >= 3 && prev.length <= 36 && /^[A-Za-z.\s]+$/.test(prev)) {
+        setIf("consume_person", prev);
+      }
     }
   }
+
+  // Fallback Sender Company Name & Address for 3rd-party Delivery Challans (e.g. TRINITY TOUCH PRIVATE LTD)
+  if (!out.party_name) {
+    for (let i = 0; i < Math.min(cleanLines.length, 25); i++) {
+      const ln = cleanLines[i];
+      if (/international\s+mechatronics|delivery\s+challan|^for\s+|original\s+for|duplicate\s+for|triplicate\s+for/i.test(ln)) continue;
+      if (/\b(private\s+ltd|pvt\.?\s*ltd|limited|llp|enterprises|industries|engineering|traders|works)\b/i.test(ln)) {
+        setIf("party_name", ln.replace(/^for\s+/i, "").trim());
+        // Grab next 1-3 address lines until CIN / GSTIN / Tel / Details
+        const addrParts = [];
+        for (let j = i + 1; j < Math.min(i + 5, cleanLines.length); j++) {
+          const al = cleanLines[j];
+          if (/^(cin|gst|gstin|tel|ph|phone|website|email|details\s+of|challan\s+no|gate\s+pass)/i.test(al)) break;
+          if (al.length >= 4) addrParts.push(al);
+        }
+        if (addrParts.length && !out.party_address) {
+          setIf("party_address", addrParts.join(", "));
+        }
+        break;
+      }
+    }
+  }
+
+  // Also grab "Website:" email fallback if no email on challan (skip if invalid)
+  // Parse numbered line items from Delivery Challan tables: e.g. "1 PVC 60X80 200MM WITH COVER 2.00 50.0000 100.00"
+  const scannedItems = [];
+  for (let i = 0; i < cleanLines.length; i++) {
+    const ln = cleanLines[i];
+    const mItem = ln.match(/^(\d{1,2})\s+([A-Za-z0-9][A-Za-z0-9\s\-xX\/().]{4,60}?)\s+(\d+(?:\.\d{1,3})?)\s+(\d+(?:\.\d{1,4})?)\s+(\d+(?:\.\d{1,2})?)$/);
+    if (mItem) {
+      scannedItems.push({
+        item_code: "",
+        item_name: mItem[2].trim(),
+        hsn_sac: "",
+        unit: "EA",
+        qty: parseFloat(mItem[3]) || 1,
+        rate: parseFloat(mItem[4]) || 0,
+        remarks: "",
+      });
+    }
+  }
+  if (scannedItems.length) out.items = scannedItems;
 
   // Fallback state detection from document text if GSTIN wasn't clear
   if (!out.party_gstin && !out.state_name && typeof INDIAN_STATES !== "undefined") {
@@ -2708,12 +2786,14 @@ async function scanDocumentImage(file) {
       filledCount = fillFormFromPassObject(existingPass);
     } else {
       // Step 2: Switch RGP / NRGP BEFORE filling fields so nothing gets cleared
-      if (parsed.pass_no && parsed.pass_no.startsWith("NRGP")) {
+      if (parsed.detected_type === "NRGP") {
+        targetType = "NRGP";
+      } else if (parsed.detected_type === "RGP") {
+        targetType = "RGP";
+      } else if (parsed.pass_no && parsed.pass_no.startsWith("NRGP")) {
         targetType = "NRGP";
       } else if (parsed.pass_no && parsed.pass_no.startsWith("RGP")) {
         targetType = "RGP";
-      } else if (parsed.detected_type) {
-        targetType = parsed.detected_type;
       }
       setFormType(targetType, false);
 
@@ -2776,6 +2856,12 @@ async function scanDocumentImage(file) {
       if (parsed.department) {
         setDepartmentValue(parsed.department);
         filledCount += 1;
+      }
+
+      if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+        state.formItems = parsed.items;
+        renderItemRows();
+        filledCount += parsed.items.length;
       }
     }
 
