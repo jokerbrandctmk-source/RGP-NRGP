@@ -1472,6 +1472,98 @@ table.erp-table tbody tr { transition: background 0.16s var(--ease); }
 table.erp-table tbody tr:hover { background: rgba(255, 255, 255, 0.45); }
 table.erp-table tbody tr:last-child td { border-bottom: none; }
 
+/* Excel-style Full Grid Table (Inventory Stock Register & Stock In/Out Ledger) */
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #ffffff;
+  border: 1.5px solid #94a3b8;
+}
+
+table.data-table thead th {
+  text-align: left;
+  padding: 10px 12px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid #cbd5e1;
+  border-bottom: 1.5px solid #94a3b8;
+  white-space: nowrap;
+}
+
+table.data-table tbody td {
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  vertical-align: middle;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+table.data-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+table.data-table tbody tr:hover {
+  background: #eef2ff;
+}
+
+table.data-table td.mono {
+  white-space: nowrap;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.status-pill.st-returned {
+  background: rgba(22, 163, 74, 0.13);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+}
+
+.status-pill.st-overdue {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+}
+
+html[data-theme="dark"] table.data-table {
+  background: #0f172a;
+  border-color: #475569;
+}
+
+html[data-theme="dark"] table.data-table thead th {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+  border-bottom-color: #475569;
+}
+
+html[data-theme="dark"] table.data-table tbody td {
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] table.data-table tbody tr:nth-child(even) {
+  background: #131c2e;
+}
+
+html[data-theme="dark"] table.data-table tbody tr:hover {
+  background: #1e293b;
+}
+
 .num { text-align: right !important; }
 button, input, select, textarea { font-family: var(--font); }
 .mono { font-family: var(--font); font-size: 12.6px; font-variant-numeric: tabular-nums; }
