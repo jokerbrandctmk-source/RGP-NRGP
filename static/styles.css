@@ -1472,43 +1472,43 @@ table.erp-table tbody tr { transition: background 0.16s var(--ease); }
 table.erp-table tbody tr:hover { background: rgba(255, 255, 255, 0.45); }
 table.erp-table tbody tr:last-child td { border-bottom: none; }
 
-/* Excel-style Full Grid Table (Inventory Stock Register & Stock In/Out Ledger) */
+/* Excel-style Full Grid Table (pure white background, crisp black lines) */
 table.data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  background: #ffffff;
-  border: 1.5px solid #94a3b8;
+  background: transparent;
+  border: 1px solid #000000;
 }
 
 table.data-table thead th {
   text-align: left;
   padding: 10px 12px;
-  background: #f1f5f9;
-  color: #0f172a;
+  background: transparent;
+  color: #000000;
   font-weight: 700;
   font-size: 11.5px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  border: 1px solid #cbd5e1;
-  border-bottom: 1.5px solid #94a3b8;
+  border: 1px solid #000000;
   white-space: nowrap;
 }
 
 table.data-table tbody td {
   padding: 9px 12px;
-  border: 1px solid #cbd5e1;
+  background: transparent;
+  border: 1px solid #000000;
   vertical-align: middle;
-  color: #0f172a;
+  color: #000000;
   white-space: nowrap;
 }
 
 table.data-table tbody tr:nth-child(even) {
-  background: #f8fafc;
+  background: transparent;
 }
 
 table.data-table tbody tr:hover {
-  background: #eef2ff;
+  background: transparent;
 }
 
 table.data-table td.mono {
