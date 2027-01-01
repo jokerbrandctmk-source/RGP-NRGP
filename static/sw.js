@@ -1,4 +1,4 @@
-const CACHE_NAME = "gateflow-erp-offline-v10";
+const CACHE_NAME = "gateflow-erp-offline-v11";
 const API_CACHE = "gateflow-erp-api-v2";
 const APP_SHELL = [
   "/",
