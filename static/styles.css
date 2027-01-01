@@ -2574,13 +2574,15 @@ html[data-theme="dark"] .report-dropdown-item {
 .tcn-name {
   flex: 1;
   min-width: 0;
-  font-size: clamp(15px, 1.55vw, 22px);
+  font-size: clamp(16px, 1.95vw, 28px);
   font-weight: 500;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.02em;
   color: #0f172a;
   line-height: 1.1;
   padding-bottom: 4px;
-  text-align: right;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-word;
   white-space: nowrap;
   overflow: visible;
 }
@@ -2617,6 +2619,8 @@ html[data-theme="dark"] .tcn-logo-wrap {
 @media (max-width: 980px) {
   .tcn-name {
     white-space: normal;
+    text-align: left;
+    text-align-last: left;
     font-size: 16px;
   }
 }
