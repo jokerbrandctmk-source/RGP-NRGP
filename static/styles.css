@@ -1713,19 +1713,24 @@ html[data-theme="dark"] .modal { background: rgba(30, 34, 29, 0.9); }
 }
 
 .rgp-status-item.is-selected {
-  outline: 2.5px solid #2563eb;
-  outline-offset: -2px;
-  background: linear-gradient(165deg, #eff6ff 0%, #dbeafe 100%);
+  outline: none;
+  background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
+  transform: translateY(-4px);
+  box-shadow:
+    0 16px 28px -10px rgba(15, 23, 42, 0.24),
+    0 5px 0 rgba(148, 163, 184, 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
 }
 
-.rgp-status-item.is-open.is-selected {
-  outline-color: #dc2626;
-  background: linear-gradient(165deg, #fef2f2 0%, #fee2e2 100%);
-}
-
+.rgp-status-item.is-open.is-selected,
 .rgp-status-item.is-close.is-selected {
-  outline-color: #16a34a;
-  background: linear-gradient(165deg, #f0fdf4 0%, #dcfce7 100%);
+  outline: none;
+  background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
+  transform: translateY(-4px);
+  box-shadow:
+    0 16px 28px -10px rgba(15, 23, 42, 0.24),
+    0 5px 0 rgba(148, 163, 184, 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
 }
 
 html[data-theme="dark"] .ddp-row {

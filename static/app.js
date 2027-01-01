@@ -2444,13 +2444,13 @@ function parseScannedDocumentText(rawText, fileName = "") {
       return val || (nextLine && !nextLine.includes(":") ? nextLine : "");
     };
     let v;
-    if ((v = grab(/(?:partner\s*name|vendor\s*name|party\s*name|consignee|buyer|bill\s*to|ship\s*to|m\/s)[:\s\-]*(.*)$/i))) {
+    if ((v = grab(/(?:partner\s*name|vendor\s*name|party\s*name|consignee|buyer|supplier|seller|from|bill\s*to|ship\s*to|m\/s)[:\s\-]*(.*)$/i))) {
       if (!v.toLowerCase().includes("international mechatronics")) setIf("party_name", v);
     } else if ((v = grab(/(?:^|\s)(?:address|addr\.?)[:\s\-]*(.*)$/i))) {
       if (!v.toLowerCase().includes("khewat")) setIf("party_address", v);
     } else if ((v = grab(/(?:kind\s*attend|kind\s*attn|attn|attention|contact\s*person)[:\s\-]*(.*)$/i))) {
       setIf("party_kind_attend", v);
-    } else if ((v = grab(/(?:consume\s*person(?:\s*name)?|requested\s*by|prepared\s*by)[:\s\-]*(.*)$/i))) {
+    } else if ((v = grab(/(?:concern\s*person(?:\s*name)?|consume\s*person(?:\s*name)?|requested\s*by|prepared\s*by)[:\s\-]*(.*)$/i))) {
       setIf("consume_person", v);
     } else if ((v = grab(/(?:ref(?:erence)?\s*(?:no\.?)?(?:\s*\([^)]*\))?|po\s*(?:no\.?)?|challan\s*(?:no\.?)?|invoice\s*(?:no\.?)?)[:\s\-]*(.*)$/i))) {
       const cleanedRef = v.replace(/^([A-Z]{2,4})O(\d{3,})/i, "$10$2").split(/\s+/)[0];
@@ -2501,19 +2501,19 @@ function parseScannedDocumentText(rawText, fileName = "") {
   }
 
   // Also grab "Website:" email fallback if no email on challan (skip if invalid)
-  // Parse numbered line items from Delivery Challan tables: e.g. "1 PVC 60X80 200MM WITH COVER 2.00 50.0000 100.00"
+  // Parse numbered line items (supports optional unit token & commas in rates/amounts)
   const scannedItems = [];
   for (let i = 0; i < cleanLines.length; i++) {
     const ln = cleanLines[i];
-    const mItem = ln.match(/^(\d{1,2})\s+([A-Za-z0-9][A-Za-z0-9\s\-xX\/().]{4,60}?)\s+(\d+(?:\.\d{1,3})?)\s+(\d+(?:\.\d{1,4})?)\s+(\d+(?:\.\d{1,2})?)$/);
+    const mItem = ln.match(/^(\d{1,2})\s+([A-Za-z0-9][A-Za-z0-9\s\-xX\/().]{3,65}?)\s+(\d+(?:,\d{3})*(?:\.\d{1,3})?)\s+(?:(EA|NOS|PCS|SET|KG|KGS|MTR|M|BOX|LOT|PAIR|UNIT)\s+)?(\d+(?:,\d{3})*(?:\.\d{1,4})?)\s+(\d+(?:,\d{3})*(?:\.\d{1,2})?)/i);
     if (mItem) {
       scannedItems.push({
         item_code: "",
         item_name: mItem[2].trim(),
         hsn_sac: "",
-        unit: "EA",
-        qty: parseFloat(mItem[3]) || 1,
-        rate: parseFloat(mItem[4]) || 0,
+        unit: (mItem[4] || "PCS").toUpperCase(),
+        qty: parseFloat(mItem[3].replace(/,/g, "")) || 1,
+        rate: parseFloat(mItem[5].replace(/,/g, "")) || 0,
         remarks: "",
       });
     }
@@ -2842,12 +2842,25 @@ async function scanDocumentImage(file) {
       for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
-        extracted += content.items.map((it) => it.str).join(" ") + "\n";
+        // Reconstruct lines using Y-coordinate so label/value regexes work properly
+        const rowsMap = new Map();
+        for (const it of content.items) {
+          const s = String(it.str || "").trim();
+          if (!s) continue;
+          const yKey = Math.round((it.transform && it.transform[5] ? it.transform[5] : 0) / 3) * 3;
+          if (!rowsMap.has(yKey)) rowsMap.set(yKey, []);
+          rowsMap.get(yKey).push({ x: (it.transform && it.transform[4]) || 0, s });
+        }
+        const sortedYs = [...rowsMap.keys()].sort((a, b) => b - a);
+        for (const yKey of sortedYs) {
+          const rowItems = rowsMap.get(yKey).sort((a, b) => a.x - b.x);
+          extracted += rowItems.map((r) => r.s).join(" ") + "\n";
+        }
       }
       best = {
         text: extracted,
         confidence: extracted.trim().length > 25 ? 95 : 0,
-        parsed: parseScannedDocumentText(extracted),
+        parsed: parseScannedDocumentText(extracted, file.name),
         fieldCount: 0,
       };
       best.fieldCount = Object.keys(best.parsed).length;
@@ -2862,6 +2875,8 @@ async function scanDocumentImage(file) {
         await page1.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
         const Tesseract = await loadTesseractJs();
         best = await runOcrPass(Tesseract, c.toDataURL("image/png"), "Scanning image PDF", showStatus);
+        best.parsed = parseScannedDocumentText(best.text, file.name);
+        best.fieldCount = Object.keys(best.parsed).length;
       }
     } else {
       const [Tesseract, img] = await Promise.all([loadTesseractJs(), loadImageElement(file)]);
