@@ -2118,13 +2118,19 @@ function initEvents() {
 
   const themeBtn = document.getElementById("themeToggleBtn");
   if (themeBtn) {
+    const applyThemeMeta = (mode) => {
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", mode === "dark" ? "#0a0a0c" : "#ffffff");
+    };
     const savedTheme = localStorage.getItem("gateflow_theme") || "light";
     if (savedTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    applyThemeMeta(savedTheme);
     themeBtn.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
       else document.documentElement.removeAttribute("data-theme");
       localStorage.setItem("gateflow_theme", next);
+      applyThemeMeta(next);
     });
   }
 }
