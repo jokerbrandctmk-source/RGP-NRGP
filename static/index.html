@@ -23,7 +23,7 @@
     <aside class="sidebar">
       <div class="side-top">
         <div class="brand-mark brand-logo-wrap" title="GateFlow ERP">
-          <img src="/gateflow-e-logo.png" alt="GateFlow E Logo" class="brand-logo-img" />
+          <img src="/gateflow-erp-logo.png" alt="ERP Logo" class="brand-logo-img" />
         </div>
         <div class="side-utils">
           <button class="side-util-btn" id="sideSearchBtn" title="Quick Search" aria-label="Quick Search">
@@ -118,7 +118,8 @@
         <div class="nav-group" id="inventoryNavGroup">
           <button type="button" class="nav-group-toggle" id="inventoryGroupToggle" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <path
+                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
               <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
               <line x1="12" y1="22.08" x2="12" y2="12" />
             </svg>
@@ -140,7 +141,8 @@
             </button>
             <button class="nav-item" data-tab="inv-items">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                <path
+                  d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
               </svg>
               <span>Stock Items</span>
             </button>
@@ -169,7 +171,8 @@
         </div>
         <div class="topbar-actions">
           <div class="report-dropdown" data-report-menu>
-            <button type="button" class="btn btn-secondary btn-caps report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+            <button type="button" class="btn btn-secondary btn-caps report-dropdown-trigger" aria-haspopup="true"
+              aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
@@ -182,17 +185,20 @@
               </svg>
             </button>
             <div class="report-dropdown-menu" role="menu">
-              <button type="button" class="report-dropdown-item" id="quickExcelBtn" role="menuitem" title="Download Excel Workbook">
+              <button type="button" class="report-dropdown-item" id="quickExcelBtn" role="menuitem"
+                title="Download Excel Workbook">
                 <span class="rd-badge excel">XLS</span>
                 <span>Excel (.xlsx)</span>
               </button>
-              <button type="button" class="report-dropdown-item" id="quickPdfBtn" role="menuitem" title="Download PDF Report">
+              <button type="button" class="report-dropdown-item" id="quickPdfBtn" role="menuitem"
+                title="Download PDF Report">
                 <span class="rd-badge pdf">PDF</span>
                 <span>PDF Report</span>
               </button>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary btn-caps" id="installAppBtn" title="Install GateFlow ERP Software on Desktop (Offline)">
+          <button type="button" class="btn btn-secondary btn-caps" id="installAppBtn"
+            title="Install GateFlow ERP Software on Desktop (Offline)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
@@ -200,7 +206,8 @@
             </svg>
             <span>Install Software</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-caps topbar-scan-btn" id="topbarScanBtn" title="Upload Document Image or PDF (Auto-Fill Gate Pass)">
+          <button type="button" class="btn btn-secondary btn-caps topbar-scan-btn" id="topbarScanBtn"
+            title="Upload Document Image or PDF (Auto-Fill Gate Pass)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
@@ -228,7 +235,8 @@
             </div>
             <div class="dashboard-detail-col">
               <div class="card dashboard-detail-panel" id="dashboardDetailPanel">
-                <div class="empty-state">Select <strong>Total</strong>, <strong>Open</strong>, or <strong>Close</strong> on any card to view details here.</div>
+                <div class="empty-state">Select <strong>Total</strong>, <strong>Open</strong>, or <strong>Close</strong>
+                  on any card to view details here.</div>
               </div>
             </div>
           </div>
@@ -276,7 +284,8 @@
               </div>
               <div class="inline-actions">
                 <div class="report-dropdown" data-report-menu>
-                  <button type="button" class="btn btn-secondary btn-sm report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+                  <button type="button" class="btn btn-secondary btn-sm report-dropdown-trigger" aria-haspopup="true"
+                    aria-expanded="false">
                     <span>Report Generate</span>
                     <svg class="report-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                       <polyline points="6 9 12 15 18 9" />
@@ -338,7 +347,8 @@
               </div>
               <div class="inline-actions">
                 <div class="report-dropdown" data-report-menu>
-                  <button type="button" class="btn btn-primary report-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+                  <button type="button" class="btn btn-primary report-dropdown-trigger" aria-haspopup="true"
+                    aria-expanded="false">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                       <polyline points="14 2 14 8 20 8" />
@@ -592,7 +602,8 @@
           </div>
           <div class="doc-scan-bar">
             <input type="file" id="docScanInput" accept="image/*,application/pdf" capture="environment" hidden />
-            <button type="button" class="btn btn-secondary btn-sm doc-scan-btn" id="docScanBtn" title="Upload document image or PDF to auto-fill fields">
+            <button type="button" class="btn btn-secondary btn-sm doc-scan-btn" id="docScanBtn"
+              title="Upload document image or PDF to auto-fill fields">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="17 8 12 3 7 8" />
@@ -1059,7 +1070,9 @@
           <li>Launch GateFlow ERP anytime from the Desktop icon, even without internet.</li>
         </ol>
         <p style="margin:0 0 6px;"><strong>Option 2 — Browser Standalone Window:</strong></p>
-        <p class="muted-text" style="margin:0;font-size:13px;">Open the browser menu (<code>&#8942;</code>) in the top-right corner &rarr; <strong>Cast, save and share</strong> / <strong>Apps</strong> &rarr; <strong>Install GateFlow ERP</strong>.</p>
+        <p class="muted-text" style="margin:0;font-size:13px;">Open the browser menu (<code>&#8942;</code>) in the
+          top-right corner &rarr; <strong>Cast, save and share</strong> / <strong>Apps</strong> &rarr; <strong>Install
+            GateFlow ERP</strong>.</p>
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-primary" data-close="installHelpModal">OK, Got It</button>

@@ -219,22 +219,22 @@ html[data-theme="dark"] body::before {
 
 .brand-mark {
   width: 100%;
-  max-width: 160px;
-  height: 54px;
+  max-width: 210px;
+  height: 76px;
   border-radius: 12px;
   background: transparent;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 4px;
+  padding: 2px 2px;
   flex-shrink: 0;
   box-shadow: none;
 }
 
 .brand-logo-img {
   width: auto;
-  height: 46px;
+  height: 68px;
   max-width: 100%;
   object-fit: contain;
   display: block;
