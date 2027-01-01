@@ -2580,6 +2580,7 @@ html[data-theme="dark"] .report-dropdown-item {
   color: #0f172a;
   line-height: 1.1;
   padding-bottom: 4px;
+  text-align: right;
   white-space: nowrap;
   overflow: visible;
 }
