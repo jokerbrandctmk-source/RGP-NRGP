@@ -2557,8 +2557,8 @@ html[data-theme="dark"] .report-dropdown-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 20px;
+  gap: 20px;
+  padding: 14px 22px;
   margin-bottom: 16px;
   border-radius: 18px;
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 247, 251, 0.88) 100%);
@@ -2567,11 +2567,16 @@ html[data-theme="dark"] .report-dropdown-item {
 }
 
 .tcn-name {
-  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(19px, 2.15vw, 29px);
   font-weight: 800;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.03em;
   color: #0f172a;
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tcn-logo-wrap {
@@ -2582,7 +2587,7 @@ html[data-theme="dark"] .report-dropdown-item {
 }
 
 .tcn-logo-img {
-  height: 36px;
+  height: 54px;
   width: auto;
   object-fit: contain;
   display: block;
@@ -2611,10 +2616,11 @@ html[data-theme="dark"] .tcn-logo-wrap {
     gap: 10px;
   }
   .tcn-name {
-    font-size: 14.5px;
+    font-size: 15px;
+    white-space: normal;
   }
   .tcn-logo-img {
-    height: 30px;
+    height: 38px;
   }
 }
 
